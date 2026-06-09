@@ -73,31 +73,63 @@ alter table public.transactions enable row level security;
 alter table public.business_settings enable row level security;
 
 drop policy if exists "Public can read categories" on public.categories;
-create policy "Public can read categories" on public.categories for select using (true);
+create policy "Public can read categories"
+on public.categories
+for select
+to anon, authenticated
+using (true);
 
 drop policy if exists "Public can read visible products" on public.products;
-create policy "Public can read visible products" on public.products for select using (is_visible = true or auth.role() = 'authenticated');
+create policy "Public can read visible products"
+on public.products
+for select
+to anon, authenticated
+using (is_visible = true or auth.role() = 'authenticated');
 
 drop policy if exists "Public can read settings" on public.business_settings;
-create policy "Public can read settings" on public.business_settings for select using (true);
+create policy "Public can read settings"
+on public.business_settings
+for select
+to anon, authenticated
+using (true);
 
 drop policy if exists "Admins can manage categories" on public.categories;
-create policy "Admins can manage categories" on public.categories for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "Admins can manage categories"
+on public.categories
+for all
+to authenticated
+using (true)
+with check (true);
 
 drop policy if exists "Admins can manage products" on public.products;
-create policy "Admins can manage products" on public.products for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "Admins can manage products"
+on public.products
+for all
+to authenticated
+using (true)
+with check (true);
 
 drop policy if exists "Admins can manage transactions" on public.transactions;
-create policy "Admins can manage transactions" on public.transactions for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "Admins can manage transactions"
+on public.transactions
+for all
+to authenticated
+using (true)
+with check (true);
 
 drop policy if exists "Admins can manage settings" on public.business_settings;
-create policy "Admins can manage settings" on public.business_settings for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "Admins can manage settings"
+on public.business_settings
+for all
+to authenticated
+using (true)
+with check (true);
 
 insert into public.categories (name, slug) values
   ('Hogar', 'hogar'),
   ('Bazar', 'bazar'),
   ('Juguetes', 'juguetes'),
-  ('Blanquería', 'blanqueria'),
+  ('Blanqueria', 'blanqueria'),
   ('Limpieza', 'limpieza'),
   ('Ofertas', 'ofertas')
 on conflict (slug) do nothing;
@@ -114,13 +146,13 @@ insert into public.business_settings (
   about_text
 )
 select
-  'Polirubro Rocío',
-  'Variedad, buenos precios y atención personalizada',
+  'Polirubro Rocio',
+  'Variedad, buenos precios y atencion personalizada',
   '3571000000',
   'polirubrorio3',
-  'Río Tercero, Córdoba',
-  'Lunes a sábado de 9:00 a 20:00',
-  'Todo lo que necesitás, en un solo lugar',
-  'Artículos para el hogar, bazar, juguetes, blanquería y productos de limpieza con atención personalizada y buenos precios.',
-  'Somos un polirubro de cercanía con productos para la casa, regalos, limpieza, bazar y novedades. Te asesoramos por WhatsApp para que encuentres justo lo que necesitás.'
+  'Rio Tercero, Cordoba',
+  'Lunes a sabado de 9:00 a 20:00',
+  'Todo lo que necesitas, en un solo lugar',
+  'Articulos para el hogar, bazar, juguetes, blanqueria y productos de limpieza con atencion personalizada y buenos precios.',
+  'Somos un polirubro de cercania con productos para la casa, regalos, limpieza, bazar y novedades. Te asesoramos por WhatsApp para que encuentres justo lo que necesitas.'
 where not exists (select 1 from public.business_settings);

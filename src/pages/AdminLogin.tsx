@@ -3,7 +3,7 @@ import { Alert, Button, Paper, TextField } from "@mui/material";
 import LockIcon from "@mui/icons-material/Lock";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { isSupabaseConfigured } from "../services/supabase/client";
+import { isSupabaseConfigured, supabaseConfigError } from "../services/supabase/client";
 import "../styles/AdminLogin.scss";
 
 export default function AdminLogin() {
@@ -21,7 +21,7 @@ export default function AdminLogin() {
     setError("");
 
     if (!isSupabaseConfigured) {
-      setError("Configura las variables de Supabase para usar el login real.");
+      setError(supabaseConfigError ?? "Configura las variables de Supabase para usar el login real.");
       return;
     }
 

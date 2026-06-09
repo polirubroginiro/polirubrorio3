@@ -27,7 +27,7 @@ import {
   updateTransactionById
 } from "../services/transactions/transactionsService";
 import { getBusinessSettings, upsertBusinessSettings } from "../services/settings/settingsService";
-import { isSupabaseConfigured } from "../services/supabase/client";
+import { isSupabaseConfigured, supabaseConfigError } from "../services/supabase/client";
 
 export type StoreContextValue = {
   products: Product[];
@@ -71,7 +71,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setCategories(defaultCategories);
       setFinanceEntries(defaultFinanceEntries);
       setSettings(defaultSettings);
-      setError("Configurá Supabase para guardar cambios reales. Se están mostrando datos de ejemplo.");
+      setError(`${supabaseConfigError} Se estan mostrando datos de ejemplo.`);
       setIsLoading(false);
       return;
     }
@@ -104,7 +104,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setError(null);
 
       if (!isSupabaseConfigured) {
-        setError("Configurá Supabase antes de guardar cambios.");
+        setError(supabaseConfigError ?? "Configura Supabase antes de guardar cambios.");
         return;
       }
 
