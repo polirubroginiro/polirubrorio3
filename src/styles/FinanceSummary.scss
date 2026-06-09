@@ -1,0 +1,57 @@
+.finance-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.finance-card {
+  padding: 24px;
+  border-radius: 28px !important;
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-card) !important;
+
+  svg {
+    border-radius: 16px;
+    padding: 10px;
+    box-sizing: content-box;
+    font-size: 30px;
+  }
+
+  span,
+  strong {
+    display: block;
+  }
+
+  span {
+    margin-top: 14px;
+    color: var(--color-muted);
+    font-weight: 900;
+  }
+
+  strong {
+    margin-top: 4px;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    letter-spacing: -0.05em;
+  }
+
+  &--income svg {
+    background: #e7f8ed;
+    color: #16823a;
+  }
+
+  &--expense svg {
+    background: #fff0f2;
+    color: #c7364d;
+  }
+
+  &--balance svg {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+}
+
+@media (max-width: 760px) {
+  .finance-summary {
+    grid-template-columns: 1fr;
+  }
+}

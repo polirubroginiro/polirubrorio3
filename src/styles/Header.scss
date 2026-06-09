@@ -1,0 +1,68 @@
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(20px);
+  background: rgba(255, 248, 251, 0.84);
+  border-bottom: 1px solid var(--color-line);
+
+  &__content {
+    min-height: 86px;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  &__brand img {
+    width: 190px;
+    filter: drop-shadow(0 10px 20px rgba(217, 60, 120, 0.14));
+  }
+
+  &__nav {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-weight: 800;
+    color: var(--color-muted);
+
+    a {
+      transition: color 0.2s ease, transform 0.2s ease;
+
+      &:hover {
+        color: var(--color-primary);
+        transform: translateY(-2px);
+      }
+    }
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__admin {
+    color: var(--color-primary-dark) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .site-header {
+    &__content {
+      min-height: 74px;
+    }
+
+    &__brand img {
+      width: 150px;
+    }
+
+    &__nav {
+      display: none;
+    }
+
+    &__actions .MuiButton-root {
+      display: none;
+    }
+  }
+}

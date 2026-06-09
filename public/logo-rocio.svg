@@ -1,0 +1,6 @@
+<svg width="240" height="80" viewBox="0 0 240 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="4" y="8" width="232" height="64" rx="24" fill="#fff4f8"/>
+  <path d="M41 50C32 43 27 37 27 29.8C27 23.8 31.7 19 37.5 19C40.8 19 44 20.6 46 23.1C48 20.6 51.2 19 54.5 19C60.3 19 65 23.8 65 29.8C65 37 60 43 51 50L46 54L41 50Z" fill="#d93c78"/>
+  <text x="82" y="39" font-family="Arial, sans-serif" font-size="25" font-weight="700" fill="#30212a">Polirubro</text>
+  <text x="83" y="60" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#d93c78">Rocío</text>
+</svg>

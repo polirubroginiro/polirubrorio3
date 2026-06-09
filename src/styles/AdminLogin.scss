@@ -1,0 +1,51 @@
+.admin-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(247, 191, 210, 0.6), transparent 28%),
+    radial-gradient(circle at 82% 12%, rgba(217, 60, 120, 0.18), transparent 34%),
+    #fff8fb;
+
+  &__card {
+    width: min(460px, 100%);
+    padding: 38px;
+    border-radius: 34px !important;
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-soft) !important;
+    text-align: center;
+
+    img {
+      width: 220px;
+      margin: 0 auto 18px;
+    }
+
+    h1 {
+      margin: 12px 0 8px;
+      font-size: 2.2rem;
+      letter-spacing: -0.05em;
+    }
+
+    p {
+      color: var(--color-muted);
+      margin: 0 0 24px;
+      line-height: 1.6;
+    }
+
+    form {
+      display: grid;
+      gap: 16px;
+      text-align: left;
+    }
+  }
+
+  &__icon {
+    color: var(--color-primary);
+    font-size: 42px !important;
+    background: var(--color-primary-soft);
+    border-radius: 18px;
+    padding: 8px;
+    box-sizing: content-box;
+  }
+}

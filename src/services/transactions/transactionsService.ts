@@ -1,0 +1,42 @@
+import { isSupabaseConfigured, supabase } from "../supabase/client";
+import { mapTransaction, transactionPayload } from "../supabase/mappers";
+import type { Transaction, TransactionForm } from "../../types";
+
+export async function listTransactions(): Promise<Transaction[]> {
+  if (!isSupabaseConfigured) return [];
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData.session) return [];
+
+  const { data, error } = await supabase.from("transactions").select("*").order("date", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(mapTransaction);
+}
+
+export async function createTransaction(transaction: TransactionForm): Promise<Transaction> {
+  const { data, error } = await supabase
+    .from("transactions")
+    .insert(transactionPayload(transaction))
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapTransaction(data);
+}
+
+export async function updateTransactionById(id: string, transaction: TransactionForm): Promise<Transaction> {
+  const { data, error } = await supabase
+    .from("transactions")
+    .update(transactionPayload(transaction))
+    .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapTransaction(data);
+}
+
+export async function deleteTransactionById(id: string): Promise<void> {
+  const { error } = await supabase.from("transactions").delete().eq("id", id);
+  if (error) throw error;
+}
