@@ -12,7 +12,10 @@ export async function getBusinessSettings(): Promise<BusinessSettings | null> {
     .limit(1)
     .maybeSingle();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase business_settings error:", error);
+    throw error;
+  }
   return data ? mapSettings(data) : null;
 }
 
@@ -23,6 +26,9 @@ export async function upsertBusinessSettings(settings: BusinessSettings): Promis
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase business_settings error:", error);
+    throw error;
+  }
   return mapSettings(data);
 }

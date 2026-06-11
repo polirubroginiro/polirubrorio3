@@ -72,6 +72,15 @@ alter table public.products enable row level security;
 alter table public.transactions enable row level security;
 alter table public.business_settings enable row level security;
 
+grant usage on schema public to anon, authenticated;
+grant select on public.categories to anon, authenticated;
+grant select on public.products to anon, authenticated;
+grant select on public.business_settings to anon, authenticated;
+grant select, insert, update, delete on public.categories to authenticated;
+grant select, insert, update, delete on public.products to authenticated;
+grant select, insert, update, delete on public.transactions to authenticated;
+grant select, insert, update, delete on public.business_settings to authenticated;
+
 drop policy if exists "Public can read categories" on public.categories;
 create policy "Public can read categories"
 on public.categories

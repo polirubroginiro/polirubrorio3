@@ -7,7 +7,10 @@ export async function listCategories(): Promise<Category[]> {
   if (!isSupabaseConfigured) return [];
 
   const { data, error } = await supabase.from("categories").select("*").order("name");
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase categories error:", error);
+    throw error;
+  }
   return (data ?? []).map(mapCategory);
 }
 
@@ -18,7 +21,10 @@ export async function createCategory(category: CategoryForm): Promise<Category> 
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase categories error:", error);
+    throw error;
+  }
   return mapCategory(data);
 }
 
@@ -30,6 +36,9 @@ export async function updateCategoryById(id: string, category: CategoryForm): Pr
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase categories error:", error);
+    throw error;
+  }
   return mapCategory(data);
 }

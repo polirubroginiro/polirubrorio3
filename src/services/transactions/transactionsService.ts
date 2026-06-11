@@ -9,7 +9,10 @@ export async function listTransactions(): Promise<Transaction[]> {
   if (!sessionData.session) return [];
 
   const { data, error } = await supabase.from("transactions").select("*").order("date", { ascending: false });
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase transactions error:", error);
+    throw error;
+  }
   return (data ?? []).map(mapTransaction);
 }
 
@@ -20,7 +23,10 @@ export async function createTransaction(transaction: TransactionForm): Promise<T
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase transactions error:", error);
+    throw error;
+  }
   return mapTransaction(data);
 }
 
@@ -32,11 +38,17 @@ export async function updateTransactionById(id: string, transaction: Transaction
     .select("*")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase transactions error:", error);
+    throw error;
+  }
   return mapTransaction(data);
 }
 
 export async function deleteTransactionById(id: string): Promise<void> {
   const { error } = await supabase.from("transactions").delete().eq("id", id);
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase transactions error:", error);
+    throw error;
+  }
 }

@@ -10,7 +10,10 @@ export async function listProducts(): Promise<Product[]> {
     .select("*, categories(name)")
     .order("created_at", { ascending: false });
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase products error:", error);
+    throw error;
+  }
   return (data ?? []).map(mapProduct);
 }
 
@@ -21,7 +24,10 @@ export async function createProduct(product: ProductForm): Promise<Product> {
     .select("*, categories(name)")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase products error:", error);
+    throw error;
+  }
   return mapProduct(data);
 }
 
@@ -33,11 +39,17 @@ export async function updateProductById(id: string, product: ProductForm): Promi
     .select("*, categories(name)")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase products error:", error);
+    throw error;
+  }
   return mapProduct(data);
 }
 
 export async function deleteProductById(id: string): Promise<void> {
   const { error } = await supabase.from("products").delete().eq("id", id);
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase products error:", error);
+    throw error;
+  }
 }

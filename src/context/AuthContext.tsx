@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from "../services/supabase/client";
 type AuthContextValue = {
   session: Session | null;
   isLoading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<Session>;
   signOut: () => Promise<void>;
 };
 
@@ -40,8 +40,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       isLoading,
       signIn: async (email, password) => {
-        const { error } = await authService.signIn(email, password);
-        if (error) throw error;
+        await authService.clearLocalSession();
+        const { data, error } = await authService.signIn(email, password);
+        if (error) {
+          console.error("Supabase login error:", error);
+          await authService.clearLocalSession();
+          throw error;
+        }
+
+        if (!data.session) {
+          const { data: sessionData, error: sessionError } = await authService.getSession();
+          if (sessionData.session) return sessionData.session;
+          console.error("Supabase login error:", sessionError ?? new Error("No session after login"));
+          await authService.clearLocalSession();
+          throw sessionError ?? new Error("No session after login");
+        }
+
+        return data.session;
       },
       signOut: async () => {
         const { error } = await authService.signOut();
