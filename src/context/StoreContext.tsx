@@ -52,7 +52,7 @@ export type StoreContextValue = {
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
-const friendlyError = (error: unknown) => (error instanceof Error ? error.message : "No se pudo completar la operación.");
+const friendlyError = () => "Ocurrió un error inesperado. Contactate con soporte.";
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>(defaultProducts);
@@ -88,8 +88,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setCategories(categoriesData);
       setFinanceEntries(transactionsData);
       setSettings(settingsData ?? defaultSettings);
-    } catch (currentError) {
-      setError(friendlyError(currentError));
+    } catch {
+      setError(friendlyError());
     } finally {
       setIsLoading(false);
     }
@@ -111,7 +111,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         await mutation();
       } catch (currentError) {
-        setError(friendlyError(currentError));
+        setError(friendlyError());
         throw currentError;
       }
     },

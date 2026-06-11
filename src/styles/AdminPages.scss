@@ -122,6 +122,66 @@
   margin-bottom: 20px !important;
 }
 
+.admin-product-cards {
+  gap: 14px;
+}
+
+.admin-product-card {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 20px !important;
+  box-shadow: var(--shadow-card) !important;
+
+  .MuiCardMedia-root {
+    height: 160px;
+    object-fit: cover;
+    background: var(--color-primary-soft);
+  }
+
+  .MuiCardContent-root {
+    display: grid;
+    gap: 8px;
+    padding: 16px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 950;
+    line-height: 1.2;
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-muted);
+    line-height: 1.45;
+  }
+
+  strong {
+    color: var(--color-primary-dark);
+    font-size: 1.25rem;
+  }
+
+  .MuiCardActions-root {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 0 16px 16px;
+
+    .MuiButton-root {
+      min-height: 42px;
+      margin: 0;
+      padding-inline: 10px;
+    }
+  }
+}
+
+.table-status {
+  min-width: max-content;
+  color: var(--color-muted);
+  font-weight: 800;
+}
+
 .product-cell {
   display: flex;
   align-items: center;
@@ -169,6 +229,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
+    grid-column: 1 / -1;
   }
 }
 
