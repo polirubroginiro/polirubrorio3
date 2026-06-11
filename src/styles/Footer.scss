@@ -1,16 +1,16 @@
 .footer {
-  padding-top: 62px;
+  padding-top: 42px;
   background: #2f2430;
   color: #ffffff;
 
   &__grid {
     display: grid !important;
-    grid-template-columns: 1.3fr 1fr 1fr;
-    gap: 34px;
-    padding-bottom: 50px;
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding-bottom: 36px;
 
     img {
-      width: 210px;
+      width: 170px;
       margin-bottom: 16px;
     }
 
@@ -46,8 +46,18 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (min-width: 900px) {
+  .footer {
+    padding-top: 62px;
+  }
+
   .footer__grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 1.3fr 1fr 1fr !important;
+    gap: 34px;
+    padding-bottom: 50px;
+
+    img {
+      width: 210px;
+    }
   }
 }

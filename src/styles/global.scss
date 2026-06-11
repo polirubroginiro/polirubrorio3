@@ -19,10 +19,13 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
+  min-width: 320px;
+  overflow-x: hidden;
   color: var(--color-ink);
   background:
     radial-gradient(circle at 15% 10%, rgba(247, 191, 210, 0.4), transparent 30%),
@@ -44,4 +47,29 @@ button,
 input,
 textarea {
   font: inherit;
+}
+
+.MuiContainer-root {
+  min-width: 0;
+}
+
+.MuiButton-root,
+.MuiIconButton-root {
+  min-height: 44px;
+}
+
+.MuiDialog-paper {
+  margin: 16px !important;
+  max-width: calc(100% - 32px) !important;
+}
+
+.MuiTableContainer-root {
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .MuiContainer-root {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
 }

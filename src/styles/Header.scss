@@ -7,15 +7,15 @@
   border-bottom: 1px solid var(--color-line);
 
   &__content {
-    min-height: 86px;
+    min-height: 68px;
     display: flex !important;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
+    gap: 12px;
   }
 
   &__brand img {
-    width: 190px;
+    width: 138px;
     filter: drop-shadow(0 10px 20px rgba(217, 60, 120, 0.14));
   }
 
@@ -39,30 +39,89 @@
   &__actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
+    min-width: 0;
   }
 
   &__admin {
     color: var(--color-primary-dark) !important;
   }
+
+  &__menu {
+    color: var(--color-primary-dark) !important;
+  }
 }
 
-@media (max-width: 900px) {
-  .site-header {
-    &__content {
-      min-height: 74px;
-    }
+.site-drawer {
+  width: min(86vw, 340px);
+  padding: 18px;
+  background: #fff8fb !important;
 
-    &__brand img {
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+
+    img {
       width: 150px;
     }
+  }
 
+  &__nav {
+    display: grid;
+    gap: 10px;
+
+    a {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1px solid var(--color-line);
+      color: var(--color-primary-dark);
+      font-weight: 900;
+    }
+  }
+
+  &__actions {
+    display: grid;
+    gap: 12px;
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 899px) {
+  .site-header {
     &__nav {
       display: none;
     }
 
     &__actions .MuiButton-root {
       display: none;
+    }
+  }
+}
+
+@media (min-width: 900px) {
+  .site-header {
+    &__content {
+      min-height: 86px;
+      gap: 24px;
+    }
+
+    &__brand img {
+      width: 190px;
+    }
+
+    &__actions {
+      gap: 10px;
+    }
+
+    &__menu {
+      display: none !important;
     }
   }
 }

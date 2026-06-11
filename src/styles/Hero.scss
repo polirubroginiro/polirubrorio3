@@ -1,14 +1,14 @@
 .hero {
   position: relative;
   overflow: hidden;
-  padding: 72px 0 52px;
+  padding: 34px 0 42px;
 
   &::before {
     content: "";
     position: absolute;
     inset: 8% -10% auto auto;
-    width: 480px;
-    height: 480px;
+    width: 260px;
+    height: 260px;
     border-radius: 50%;
     background: rgba(217, 60, 120, 0.14);
     filter: blur(4px);
@@ -17,27 +17,27 @@
   &__container {
     position: relative;
     display: grid !important;
-    grid-template-columns: minmax(0, 1.06fr) minmax(340px, 0.94fr);
-    gap: 62px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
     align-items: center;
   }
 
   &__copy {
     h1 {
-      margin: 20px 0;
+      margin: 16px 0;
       max-width: 760px;
-      font-size: clamp(3rem, 7vw, 6.6rem);
-      letter-spacing: -0.08em;
-      line-height: 0.9;
+      font-size: 2.45rem;
+      letter-spacing: 0;
+      line-height: 0.96;
       color: var(--color-ink);
     }
 
     p {
       max-width: 660px;
-      font-size: 1.22rem;
-      line-height: 1.8;
+      font-size: 1rem;
+      line-height: 1.65;
       color: var(--color-muted);
-      margin: 0 0 30px;
+      margin: 0 0 22px;
     }
   }
 
@@ -50,31 +50,34 @@
   }
 
   &__actions {
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-bottom: 34px;
+    display: grid;
+    gap: 12px;
+    margin-bottom: 24px;
+
+    .MuiButton-root {
+      width: 100%;
+    }
   }
 
   &__stats {
     display: grid;
-    grid-template-columns: repeat(3, minmax(120px, 1fr));
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: 12px;
     max-width: 650px;
 
     div {
       background: rgba(255, 255, 255, 0.82);
       border: 1px solid var(--color-line);
-      border-radius: 24px;
-      padding: 18px;
+      border-radius: 20px;
+      padding: 15px;
       box-shadow: 0 14px 35px rgba(143, 31, 82, 0.08);
     }
 
     strong {
       display: block;
-      font-size: 2rem;
+      font-size: 1.65rem;
       color: var(--color-primary);
-      letter-spacing: -0.05em;
+      letter-spacing: 0;
     }
 
     span {
@@ -85,7 +88,7 @@
   }
 
   &__visual {
-    min-height: 600px;
+    min-height: 390px;
     position: relative;
     display: grid;
     place-items: center;
@@ -97,16 +100,16 @@
     filter: blur(4px);
 
     &--one {
-      width: 360px;
-      height: 360px;
+      width: 250px;
+      height: 250px;
       background: rgba(247, 191, 210, 0.74);
       top: 60px;
       left: 20px;
     }
 
     &--two {
-      width: 270px;
-      height: 270px;
+      width: 190px;
+      height: 190px;
       background: rgba(217, 60, 120, 0.2);
       right: 0;
       bottom: 70px;
@@ -117,11 +120,11 @@
 .hero-card {
   position: absolute;
   z-index: 2;
-  width: min(430px, 92%);
+  width: min(430px, 100%);
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.94), rgba(255, 240, 246, 0.9));
   border: 1px solid rgba(217, 60, 120, 0.2);
-  border-radius: 42px;
-  padding: 34px;
+  border-radius: 28px;
+  padding: 22px;
   box-shadow: var(--shadow-soft);
 
   &--main {
@@ -129,9 +132,9 @@
   }
 
   &--small {
-    right: 8px;
-    bottom: 62px;
-    width: min(360px, 84%);
+    right: 0;
+    bottom: 12px;
+    width: min(330px, 92%);
     display: flex;
     align-items: center;
     gap: 16px;
@@ -164,9 +167,9 @@
 
   h2 {
     margin: 12px 0 14px;
-    font-size: clamp(2.5rem, 6vw, 4.8rem);
-    line-height: 0.88;
-    letter-spacing: -0.07em;
+    font-size: 2.1rem;
+    line-height: 0.95;
+    letter-spacing: 0;
     color: var(--color-primary);
   }
 
@@ -192,38 +195,97 @@
   }
 }
 
-@media (max-width: 1000px) {
+@media (min-width: 520px) {
   .hero {
-    padding-top: 42px;
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
 
-    &__container {
-      grid-template-columns: 1fr;
-      gap: 26px;
+      .MuiButton-root {
+        width: auto;
+      }
     }
 
-    &__visual {
-      min-height: 490px;
+    &__stats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 }
 
-@media (max-width: 650px) {
+@media (min-width: 1000px) {
   .hero {
+    padding: 72px 0 52px;
+
+    &::before {
+      width: 480px;
+      height: 480px;
+    }
+
+    &__container {
+      grid-template-columns: minmax(0, 1.06fr) minmax(340px, 0.94fr);
+      gap: 62px;
+    }
+
+    &__copy {
+      h1 {
+        font-size: 6rem;
+        letter-spacing: 0;
+        line-height: 0.9;
+      }
+
+      p {
+        font-size: 1.22rem;
+        line-height: 1.8;
+        margin-bottom: 30px;
+      }
+    }
+
+    &__actions {
+      margin-bottom: 34px;
+    }
+
     &__stats {
-      grid-template-columns: 1fr;
+      gap: 16px;
+
+      div {
+        border-radius: 24px;
+        padding: 18px;
+      }
+
+      strong {
+        font-size: 2rem;
+      }
     }
 
     &__visual {
-      min-height: 430px;
+      min-height: 600px;
+    }
+
+    &__glow--one {
+      width: 360px;
+      height: 360px;
+    }
+
+    &__glow--two {
+      width: 270px;
+      height: 270px;
     }
   }
 
   .hero-card {
-    border-radius: 32px;
-    padding: 26px;
+    border-radius: 42px;
+    padding: 34px;
 
     &--small {
-      bottom: 18px;
+      right: 8px;
+      bottom: 62px;
+      width: min(360px, 84%);
+    }
+
+    h2 {
+      font-size: 4.4rem;
+      line-height: 0.88;
+      letter-spacing: 0;
     }
   }
 }
