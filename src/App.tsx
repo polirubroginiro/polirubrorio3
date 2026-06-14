@@ -4,7 +4,11 @@ import Home from "./pages/Home";
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminCategories from "./pages/admin/AdminCategories";
 import AdminFinance from "./pages/admin/AdminFinance";
+import AdminSales from "./pages/admin/AdminSales";
+import AdminCustomers from "./pages/admin/AdminCustomers";
+import AdminMovements from "./pages/admin/AdminMovements";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminShell from "./components/AdminShell";
 import { useAuth } from "./context/AuthContext";
@@ -26,6 +30,10 @@ function ProtectedAdmin() {
       <Routes>
         <Route index element={<AdminDashboard />} />
         <Route path="productos" element={<AdminProducts />} />
+        <Route path="categorias" element={<AdminCategories />} />
+        <Route path="ventas" element={<AdminSales />} />
+        <Route path="clientes" element={<AdminCustomers />} />
+        <Route path="movimientos" element={<AdminMovements />} />
         <Route path="finanzas" element={<AdminFinance />} />
         <Route path="configuracion" element={<AdminSettings />} />
       </Routes>

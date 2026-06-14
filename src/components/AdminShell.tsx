@@ -1,22 +1,24 @@
 import { ReactNode, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { Button, Drawer, IconButton } from "@mui/material";
+import CategoryIcon from "@mui/icons-material/Category";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import Inventory2Icon from "@mui/icons-material/Inventory2";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
-import SavingsIcon from "@mui/icons-material/Savings";
-import SettingsIcon from "@mui/icons-material/Settings";
-import StorefrontIcon from "@mui/icons-material/Storefront";
+import PeopleIcon from "@mui/icons-material/People";
+import PointOfSaleIcon from "@mui/icons-material/PointOfSale";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import { useAuth } from "../context/AuthContext";
 import "../styles/Admin.scss";
 
 const navItems = [
   { to: "/admin", label: "Dashboard", icon: <DashboardIcon />, end: true },
   { to: "/admin/productos", label: "Productos", icon: <Inventory2Icon /> },
-  { to: "/admin/finanzas", label: "Ingresos / egresos", icon: <SavingsIcon /> },
-  { to: "/admin/configuracion", label: "Configuracion", icon: <SettingsIcon /> },
-  { to: "/", label: "Ver tienda", icon: <StorefrontIcon /> }
+  { to: "/admin/categorias", label: "Categorías", icon: <CategoryIcon /> },
+  { to: "/admin/ventas", label: "Ventas", icon: <PointOfSaleIcon /> },
+  { to: "/admin/clientes", label: "Clientes / Cuenta Corriente", icon: <PeopleIcon /> },
+  { to: "/admin/movimientos", label: "Movimientos", icon: <ReceiptLongIcon /> }
 ];
 
 export default function AdminShell({ children }: { children: ReactNode }) {

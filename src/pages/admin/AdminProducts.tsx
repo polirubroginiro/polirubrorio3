@@ -36,9 +36,9 @@ import EditIcon from "@mui/icons-material/Edit";
 import StarIcon from "@mui/icons-material/Star";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
-import type { Category, Product, ProductForm, StockStatus } from "../../types";
+import type { Product, ProductForm, StockStatus } from "../../types";
 import { useStore } from "../../context/StoreContext";
-import { formatCurrency, slugify, stockStatusLabel } from "../../utils/format";
+import { formatCurrency, stockStatusLabel } from "../../utils/format";
 import {
   getStorageUploadErrorMessage,
   uploadProductImage,
@@ -78,9 +78,6 @@ export default function AdminProducts() {
     addProduct,
     updateProduct,
     deleteProduct,
-    addCategory,
-    updateCategory,
-    deleteCategory,
     isLoading,
     error
   } = useStore();
@@ -96,12 +93,6 @@ export default function AdminProducts() {
   const [imagePreview, setImagePreview] = useState("");
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [productActionId, setProductActionId] = useState<string | null>(null);
-  const [categoryName, setCategoryName] = useState("");
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [categorySearch, setCategorySearch] = useState("");
-  const [categorySort, setCategorySort] = useState<"asc" | "desc">("asc");
-  const [categoryError, setCategoryError] = useState("");
-  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
 
   const filteredProducts = useMemo(() => {
     const text = search.toLowerCase().trim();
@@ -110,24 +101,6 @@ export default function AdminProducts() {
       `${product.name} ${product.categoryName} ${product.description}`.toLowerCase().includes(text)
     );
   }, [products, search]);
-
-  const productCountByCategory = useMemo(
-    () =>
-      products.reduce<Record<string, number>>((counts, product) => {
-        counts[product.categoryId] = (counts[product.categoryId] ?? 0) + 1;
-        return counts;
-      }, {}),
-    [products]
-  );
-
-  const filteredCategories = useMemo(() => {
-    const text = categorySearch.toLowerCase().trim();
-    return categories
-      .filter((category) => !text || category.name.toLowerCase().includes(text))
-      .sort((a, b) =>
-        categorySort === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
-      );
-  }, [categories, categorySearch, categorySort]);
 
   const toForm = (product: Product): ProductForm => ({
     name: product.name,
@@ -144,7 +117,6 @@ export default function AdminProducts() {
   const clearMessages = () => {
     setFormError("");
     setActionError("");
-    setCategoryError("");
     setSuccess("");
   };
 
@@ -252,37 +224,6 @@ export default function AdminProducts() {
     }
   };
 
-  const submitCategory = async (event: FormEvent) => {
-    event.preventDefault();
-    setCategoryError("");
-    setActionError("");
-    setSuccess("");
-    if (isSaving) return;
-
-    const name = categoryName.trim();
-    if (!name) {
-      setCategoryError("La categoría necesita un nombre.");
-      return;
-    }
-
-    try {
-      setIsSaving(true);
-      if (editingCategory) {
-        await updateCategory(editingCategory.id, { name, slug: slugify(name) });
-        setEditingCategory(null);
-        setSuccess("Categoria actualizada correctamente.");
-      } else {
-        await addCategory({ name, slug: slugify(name) });
-        setSuccess("Categoria creada correctamente.");
-      }
-      setCategoryName("");
-    } catch {
-      setCategoryError("Ocurrió un error inesperado. Contactate con soporte.");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   const removeProduct = async (product: Product) => {
     if (window.confirm(`Eliminar "${product.name}"? Esta accion no se puede deshacer.`)) {
       try {
@@ -311,32 +252,6 @@ export default function AdminProducts() {
       setActionError("No se pudo actualizar el producto. Revisá permisos o intentá nuevamente.");
     } finally {
       setProductActionId(null);
-    }
-  };
-
-  const removeCategory = async (category: Category) => {
-    setCategoryError("");
-    setSuccess("");
-
-    if ((productCountByCategory[category.id] ?? 0) > 0) {
-      setCategoryError("Esta categoría tiene productos asociados. Debés reasignarlos o eliminarlos primero.");
-      return;
-    }
-
-    if (!window.confirm("¿Estás seguro de que querés eliminar esta categoría?")) return;
-
-    try {
-      setDeletingCategoryId(category.id);
-      await deleteCategory(category.id);
-      if (editingCategory?.id === category.id) {
-        setEditingCategory(null);
-        setCategoryName("");
-      }
-      setSuccess("Categoria eliminada correctamente.");
-    } catch {
-      setCategoryError("Ocurrió un error inesperado. Contactate con soporte.");
-    } finally {
-      setDeletingCategoryId(null);
     }
   };
 
@@ -383,69 +298,6 @@ export default function AdminProducts() {
       {success && <Alert severity="success">{success}</Alert>}
 
       <Paper className="admin-panel-card">
-        <h2>Categorias</h2>
-        {categoryError && <Alert severity="error" sx={{ mb: 2 }}>{categoryError}</Alert>}
-        <form onSubmit={submitCategory} className="category-form">
-          <TextField
-            label={editingCategory ? "Editar categoría" : "Nueva categoría"}
-            value={categoryName}
-            onChange={(event) => setCategoryName(event.target.value)}
-            fullWidth
-            required
-            disabled={isSaving}
-          />
-          <Button type="submit" variant="contained" disabled={isSaving}>
-            {isSaving ? "Guardando..." : editingCategory ? "Actualizar" : "Agregar"}
-          </Button>
-          {editingCategory && <Button disabled={isSaving} onClick={() => { setEditingCategory(null); setCategoryName(""); }}>Cancelar</Button>}
-        </form>
-        <div className="category-tools">
-          <TextField
-            label="Buscar categorías"
-            value={categorySearch}
-            onChange={(event) => setCategorySearch(event.target.value)}
-            size="small"
-            fullWidth
-          />
-          <Button variant="outlined" onClick={() => setCategorySort((current) => (current === "asc" ? "desc" : "asc"))}>
-            Orden {categorySort === "asc" ? "A-Z" : "Z-A"}
-          </Button>
-        </div>
-        <div className="category-list category-list--managed">
-          {filteredCategories.map((category) => (
-            <Card key={category.id} className="category-admin-card">
-              <CardContent>
-                <Typography variant="h3">{category.name}</Typography>
-                <Typography>{productCountByCategory[category.id] ?? 0} productos asociados</Typography>
-              </CardContent>
-              <CardActions>
-                <Button
-                  startIcon={<EditIcon />}
-                  onClick={() => {
-                    setEditingCategory(category);
-                    setCategoryName(category.name);
-                    setCategoryError("");
-                  }}
-                  disabled={isSaving || deletingCategoryId === category.id}
-                >
-                  Editar
-                </Button>
-                <Button
-                  color="error"
-                  startIcon={<DeleteIcon />}
-                  onClick={() => removeCategory(category)}
-                  disabled={isSaving || deletingCategoryId === category.id}
-                >
-                  {deletingCategoryId === category.id ? "Eliminando..." : "Eliminar"}
-                </Button>
-              </CardActions>
-            </Card>
-          ))}
-          {filteredCategories.length === 0 && <Typography className="empty-state">No hay categorías para mostrar.</Typography>}
-        </div>
-      </Paper>
-
-      <Paper className="admin-panel-card">
         <TextField
           label="Buscar producto"
           value={search}
@@ -457,7 +309,7 @@ export default function AdminProducts() {
         {isLoading ? (
           <Stack className="admin-loading">
             <CircularProgress />
-            <Typography>Cargando productos y categorias...</Typography>
+            <Typography>Cargando productos...</Typography>
           </Stack>
         ) : isMobile ? (
           <Stack className="admin-product-cards">

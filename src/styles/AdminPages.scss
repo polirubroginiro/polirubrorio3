@@ -520,3 +520,278 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.sales-layout,
+.customers-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+.sales-product-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.sales-product-card,
+.sales-cart-item,
+.customer-card,
+.movement-card {
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: #ffffff;
+}
+
+.sales-product-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+
+  strong,
+  span,
+  b {
+    display: block;
+  }
+
+  span {
+    color: var(--color-muted);
+  }
+
+  b {
+    color: var(--color-primary-dark);
+    font-size: 1.1rem;
+  }
+
+  .MuiButton-root {
+    min-height: 42px;
+  }
+}
+
+.sales-cart {
+  align-self: start;
+}
+
+.sales-cart-list,
+.sales-payment,
+.customer-list,
+.movement-list {
+  gap: 12px;
+}
+
+.sales-cart-item {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 14px;
+
+  strong,
+  span {
+    display: block;
+  }
+
+  span {
+    color: var(--color-muted);
+  }
+
+  b {
+    color: var(--color-primary-dark);
+  }
+}
+
+.sales-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-weight: 950;
+
+  strong {
+    font-size: 1.35rem;
+  }
+}
+
+.sales-total--pending {
+  margin: 0;
+  background: #fff8db;
+  color: #946100;
+}
+
+.sales-customer-row,
+.customer-actions {
+  gap: 10px;
+  flex-wrap: wrap;
+
+  .MuiButton-root {
+    min-height: 52px;
+  }
+}
+
+.customer-card {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  color: var(--color-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  strong,
+  span,
+  b {
+    display: block;
+  }
+
+  strong {
+    color: var(--color-primary-dark);
+    font-weight: 950;
+  }
+
+  b {
+    color: var(--color-primary);
+    font-size: 1.12rem;
+  }
+}
+
+.customer-card--active {
+  border-color: rgba(217, 60, 120, 0.38);
+  background: #fff4f9;
+}
+
+.customer-detail-heading {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+
+  h2,
+  p {
+    margin: 0;
+  }
+
+  p {
+    color: var(--color-primary-dark);
+    font-weight: 900;
+  }
+}
+
+.customer-history {
+  display: grid;
+  gap: 12px;
+
+  h3 {
+    margin: 10px 0 0;
+    color: var(--color-ink);
+  }
+}
+
+.movement-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  box-shadow: 0 14px 34px rgba(143, 31, 82, 0.06);
+
+  p {
+    margin: 0;
+    color: var(--color-muted);
+    line-height: 1.45;
+  }
+
+  b {
+    color: var(--color-primary-dark);
+  }
+}
+
+.movement-card--payment {
+  background: #f7fff9;
+}
+
+.movement-card__top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+
+  svg {
+    color: var(--color-primary);
+  }
+
+  strong,
+  span {
+    display: block;
+  }
+
+  span {
+    color: var(--color-muted);
+  }
+}
+
+.movement-card__amounts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+
+  span {
+    color: var(--color-muted);
+  }
+}
+
+.movement-status {
+  display: inline-flex;
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+.movement-status--pagado {
+  background: #e7f8ed;
+  color: #16823a;
+}
+
+.movement-status--parcial {
+  background: #fff8db;
+  color: #946100;
+}
+
+.movement-status--pendiente {
+  background: #fff0f2;
+  color: #c7364d;
+}
+
+@media (min-width: 640px) {
+  .sales-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sales-cart-item {
+    grid-template-columns: minmax(0, 1fr) 110px 110px auto;
+    align-items: center;
+  }
+
+  .customer-detail-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .movement-card__amounts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .sales-cart {
+    position: sticky;
+    top: 92px;
+  }
+
+  .sales-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(360px, 0.8fr);
+  }
+
+  .customers-layout {
+    grid-template-columns: minmax(280px, 0.42fr) minmax(0, 0.58fr);
+  }
+}

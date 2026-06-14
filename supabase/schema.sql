@@ -48,6 +48,48 @@ create table if not exists public.business_settings (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.customers (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null,
+  phone text,
+  dni text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.sales (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid references public.customers(id),
+  total numeric(12, 2) not null check (total >= 0),
+  paid_amount numeric(12, 2) not null default 0 check (paid_amount >= 0),
+  pending_amount numeric(12, 2) not null default 0 check (pending_amount >= 0),
+  payment_method text not null check (payment_method in ('cash', 'card', 'transfer', 'account')),
+  status text not null check (status in ('pagado', 'parcial', 'pendiente', 'cancelado')),
+  sale_date timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.sale_items (
+  id uuid primary key default gen_random_uuid(),
+  sale_id uuid not null references public.sales(id) on delete cascade,
+  product_id uuid references public.products(id),
+  product_name text not null,
+  quantity integer not null check (quantity > 0),
+  unit_price numeric(12, 2) not null check (unit_price >= 0),
+  subtotal numeric(12, 2) not null check (subtotal >= 0),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.account_payments (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references public.customers(id),
+  sale_id uuid references public.sales(id),
+  amount numeric(12, 2) not null check (amount > 0),
+  payment_method text not null check (payment_method in ('cash', 'card', 'transfer')),
+  payment_date timestamptz not null default now(),
+  note text,
+  created_at timestamptz not null default now()
+);
+
 alter table public.products
   add column if not exists stock integer not null default 0 check (stock >= 0);
 
@@ -168,6 +210,10 @@ alter table public.categories enable row level security;
 alter table public.products enable row level security;
 alter table public.transactions enable row level security;
 alter table public.business_settings enable row level security;
+alter table public.customers enable row level security;
+alter table public.sales enable row level security;
+alter table public.sale_items enable row level security;
+alter table public.account_payments enable row level security;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -189,12 +235,211 @@ grant select on public.profiles to authenticated;
 grant select on public.categories to anon, authenticated;
 grant select on public.products to anon, authenticated;
 grant select on public.business_settings to anon, authenticated;
+grant select, insert, update, delete on public.customers to authenticated;
+grant select, insert, update, delete on public.sales to authenticated;
+grant select, insert, update, delete on public.sale_items to authenticated;
+grant select, insert, update, delete on public.account_payments to authenticated;
 grant select, insert, update, delete on public.profiles to authenticated;
 grant insert, update, delete on public.categories to authenticated;
 grant insert, update, delete on public.products to authenticated;
 grant select, insert, update, delete on public.transactions to authenticated;
 revoke insert, delete on public.business_settings from authenticated;
 grant update on public.business_settings to authenticated;
+
+create or replace view public.customers_with_balance
+with (security_invoker = true)
+as
+select
+  customers.id,
+  customers.full_name,
+  customers.phone,
+  customers.dni,
+  customers.created_at,
+  coalesce(sum(sales.pending_amount), 0)::numeric(12, 2) as pending_balance
+from public.customers
+left join public.sales
+  on sales.customer_id = customers.id
+ and sales.status <> 'cancelado'
+group by customers.id, customers.full_name, customers.phone, customers.dni, customers.created_at;
+
+grant select on public.customers_with_balance to authenticated;
+
+create or replace function public.register_sale(
+  p_customer_id uuid,
+  p_payment_method text,
+  p_paid_amount numeric,
+  p_items jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_sale_id uuid;
+  v_total numeric(12, 2) := 0;
+  v_paid numeric(12, 2) := coalesce(p_paid_amount, 0);
+  v_pending numeric(12, 2) := 0;
+  v_status text;
+  v_item jsonb;
+  v_product_id uuid;
+  v_quantity integer;
+  v_unit_price numeric(12, 2);
+  v_subtotal numeric(12, 2);
+  v_product record;
+begin
+  if not public.is_admin() then
+    raise exception 'Unauthorized';
+  end if;
+
+  if jsonb_array_length(p_items) = 0 then
+    raise exception 'La venta no tiene productos.';
+  end if;
+
+  if p_payment_method not in ('cash', 'card', 'transfer', 'account') then
+    raise exception 'Metodo de pago invalido.';
+  end if;
+
+  for v_item in select * from jsonb_array_elements(p_items)
+  loop
+    v_product_id := (v_item->>'product_id')::uuid;
+    v_quantity := (v_item->>'quantity')::integer;
+    v_unit_price := (v_item->>'unit_price')::numeric;
+    v_subtotal := (v_item->>'subtotal')::numeric;
+
+    if v_quantity <= 0 then
+      raise exception 'Cantidad invalida.';
+    end if;
+
+    select id, name, stock
+    into v_product
+    from public.products
+    where id = v_product_id
+    for update;
+
+    if not found or v_product.stock < v_quantity then
+      raise exception 'Stock insuficiente.';
+    end if;
+
+    v_total := v_total + v_subtotal;
+  end loop;
+
+  if p_payment_method <> 'account' then
+    v_paid := v_total;
+    v_pending := 0;
+    v_status := 'pagado';
+    p_customer_id := null;
+  else
+    if p_customer_id is null then
+      raise exception 'La cuenta corriente requiere cliente.';
+    end if;
+
+    if v_paid < 0 or v_paid > v_total then
+      raise exception 'Entrega invalida.';
+    end if;
+
+    v_pending := v_total - v_paid;
+    v_status := case
+      when v_pending = 0 then 'pagado'
+      when v_paid > 0 then 'parcial'
+      else 'pendiente'
+    end;
+  end if;
+
+  insert into public.sales (customer_id, total, paid_amount, pending_amount, payment_method, status)
+  values (p_customer_id, v_total, v_paid, v_pending, p_payment_method, v_status)
+  returning id into v_sale_id;
+
+  for v_item in select * from jsonb_array_elements(p_items)
+  loop
+    v_product_id := (v_item->>'product_id')::uuid;
+    v_quantity := (v_item->>'quantity')::integer;
+    v_unit_price := (v_item->>'unit_price')::numeric;
+    v_subtotal := (v_item->>'subtotal')::numeric;
+
+    update public.products
+    set stock = stock - v_quantity,
+        stock_status = case when stock - v_quantity <= 0 then 'out_of_stock' else stock_status end
+    where id = v_product_id;
+
+    insert into public.sale_items (sale_id, product_id, product_name, quantity, unit_price, subtotal)
+    values (
+      v_sale_id,
+      v_product_id,
+      coalesce(v_item->>'product_name', ''),
+      v_quantity,
+      v_unit_price,
+      v_subtotal
+    );
+  end loop;
+
+  return v_sale_id;
+end;
+$$;
+
+create or replace function public.record_account_payment(
+  p_customer_id uuid,
+  p_sale_id uuid,
+  p_amount numeric,
+  p_payment_method text,
+  p_note text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_payment_id uuid;
+  v_remaining numeric(12, 2) := p_amount;
+  v_apply numeric(12, 2);
+  v_sale record;
+begin
+  if not public.is_admin() then
+    raise exception 'Unauthorized';
+  end if;
+
+  if p_amount <= 0 then
+    raise exception 'Monto invalido.';
+  end if;
+
+  if p_payment_method not in ('cash', 'card', 'transfer') then
+    raise exception 'Metodo de pago invalido.';
+  end if;
+
+  insert into public.account_payments (customer_id, sale_id, amount, payment_method, note)
+  values (p_customer_id, p_sale_id, p_amount, p_payment_method, p_note)
+  returning id into v_payment_id;
+
+  for v_sale in
+    select id, pending_amount
+    from public.sales
+    where customer_id = p_customer_id
+      and status in ('pendiente', 'parcial')
+      and (p_sale_id is null or id = p_sale_id)
+    order by sale_date asc
+    for update
+  loop
+    exit when v_remaining <= 0;
+    v_apply := least(v_remaining, v_sale.pending_amount);
+    update public.sales
+    set paid_amount = paid_amount + v_apply,
+        pending_amount = pending_amount - v_apply,
+        status = case
+          when pending_amount - v_apply <= 0 then 'pagado'
+          when paid_amount + v_apply > 0 then 'parcial'
+          else 'pendiente'
+        end
+    where id = v_sale.id;
+    v_remaining := v_remaining - v_apply;
+  end loop;
+
+  return v_payment_id;
+end;
+$$;
+
+grant execute on function public.register_sale(uuid, text, numeric, jsonb) to authenticated;
+grant execute on function public.record_account_payment(uuid, uuid, numeric, text, text) to authenticated;
 
 drop policy if exists "Users can read own profile" on public.profiles;
 create policy "Users can read own profile"
@@ -292,6 +537,38 @@ drop policy if exists "Admins can manage settings" on public.business_settings;
 create policy "Admins can update settings"
 on public.business_settings
 for update
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+drop policy if exists "Admins can manage customers" on public.customers;
+create policy "Admins can manage customers"
+on public.customers
+for all
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+drop policy if exists "Admins can manage sales" on public.sales;
+create policy "Admins can manage sales"
+on public.sales
+for all
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+drop policy if exists "Admins can manage sale items" on public.sale_items;
+create policy "Admins can manage sale items"
+on public.sale_items
+for all
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+drop policy if exists "Admins can manage account payments" on public.account_payments;
+create policy "Admins can manage account payments"
+on public.account_payments
+for all
 to authenticated
 using (public.is_admin())
 with check (public.is_admin());

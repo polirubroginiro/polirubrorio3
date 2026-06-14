@@ -26,6 +26,8 @@ export type Product = {
 };
 
 export type FinanceType = "income" | "expense";
+export type PaymentMethod = "cash" | "card" | "transfer" | "account";
+export type SaleStatus = "pagado" | "parcial" | "pendiente" | "cancelado";
 
 export type Transaction = {
   id: string;
@@ -70,6 +72,65 @@ export type ProductForm = {
 export type CategoryForm = Pick<Category, "name" | "slug">;
 export type TransactionForm = Omit<Transaction, "id" | "createdAt">;
 export type BusinessSettingsForm = Omit<BusinessSettings, "createdAt" | "updatedAt">;
+
+export type Customer = {
+  id: string;
+  fullName: string;
+  phone: string;
+  dni: string;
+  pendingBalance: number;
+  createdAt: string;
+};
+
+export type CustomerForm = {
+  fullName: string;
+  phone: string;
+  dni: string;
+};
+
+export type SaleItem = {
+  id: string;
+  saleId: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  createdAt: string;
+};
+
+export type Sale = {
+  id: string;
+  customerId: string | null;
+  customerName: string;
+  total: number;
+  paidAmount: number;
+  pendingAmount: number;
+  paymentMethod: PaymentMethod;
+  status: SaleStatus;
+  saleDate: string;
+  createdAt: string;
+  items: SaleItem[];
+};
+
+export type AccountPayment = {
+  id: string;
+  customerId: string;
+  saleId: string | null;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  paymentDate: string;
+  note: string;
+  createdAt: string;
+};
+
+export type CartSaleItem = {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+};
 
 export type FinanceEntry = Transaction;
 export type FinanceForm = TransactionForm;
