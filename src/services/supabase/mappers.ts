@@ -12,6 +12,7 @@ type ProductRow = {
   name: string;
   description: string | null;
   price: number;
+  stock?: number | null;
   image_url: string | null;
   category_id: string;
   stock_status: StockStatus;
@@ -60,6 +61,7 @@ export const mapProduct = (row: ProductRow): Product => ({
   name: row.name,
   description: row.description ?? "",
   price: Number(row.price),
+  stock: Number(row.stock ?? 0),
   imageUrl: row.image_url ?? "",
   categoryId: row.category_id,
   categoryName: row.categories?.name ?? "Sin categoría",
@@ -100,6 +102,7 @@ export const productPayload = (product: {
   name: string;
   description: string;
   price: number;
+  stock: number;
   imageUrl: string;
   categoryId: string;
   stockStatus: StockStatus;
@@ -109,6 +112,7 @@ export const productPayload = (product: {
   name: product.name.trim(),
   description: product.description.trim(),
   price: product.price,
+  stock: product.stock,
   image_url: product.imageUrl.trim(),
   category_id: product.categoryId,
   stock_status: product.stockStatus,

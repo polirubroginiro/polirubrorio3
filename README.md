@@ -27,16 +27,27 @@ Despues de cambiar `.env`, reiniciar el servidor de Vite.
 1. Entrar a Supabase y abrir el proyecto.
 2. Ir a `SQL Editor`.
 3. Ejecutar completo [supabase/schema.sql](./supabase/schema.sql).
+   - Ese script crea/configura el bucket publico de Storage `product-images`.
+   - Si al subir imagenes aparece `Bucket not found`, volver a ejecutar el bloque de Storage del schema o crear manualmente un bucket llamado exactamente `product-images`.
 4. Ir a `Authentication > Users`.
 5. Crear el usuario admin con email y contrasena.
-6. Entrar al panel desde `/login`.
+6. Marcar ese usuario como admin en `SQL Editor`:
+
+```sql
+update public.profiles
+set role = 'admin'
+where email = 'polirubroginiro@gmail.com';
+```
+
+7. Entrar al panel desde `/login`.
 
 Las politicas RLS permiten:
 
 - Lectura publica de categorias.
 - Lectura publica de productos visibles.
 - Lectura publica de configuracion del negocio.
-- Gestion completa de productos, categorias, configuracion y movimientos para usuarios autenticados.
+- Gestion completa de productos, categorias, configuracion y movimientos solo para usuarios autenticados con rol `admin`.
+- La landing no muestra accesos al panel admin. El login existe solo en `/login`.
 
 ## Instalacion local
 

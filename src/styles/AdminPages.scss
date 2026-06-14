@@ -126,6 +126,14 @@
   gap: 14px;
 }
 
+.admin-loading {
+  min-height: 220px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--color-muted);
+}
+
 .admin-product-card {
   overflow: hidden;
   border: 1px solid var(--color-line);
@@ -233,6 +241,49 @@
   }
 }
 
+.image-upload {
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed rgba(217, 60, 120, 0.32);
+  border-radius: 18px;
+  background: #fff8fb;
+
+  &__actions {
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  &__status {
+    gap: 8px;
+    align-items: center;
+    color: var(--color-muted);
+    font-weight: 850;
+  }
+
+  &__hint {
+    color: var(--color-muted);
+    font-size: 0.88rem !important;
+    line-height: 1.45 !important;
+  }
+
+  &__preview {
+    width: min(100%, 280px);
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid var(--color-line);
+    background: #ffffff;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+}
+
 .finance-filter {
   display: grid;
   align-items: center;
@@ -254,13 +305,57 @@
   margin-bottom: 16px;
 }
 
+.category-tools {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
 .category-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 10px;
 
   .MuiButton-root {
     min-height: 42px;
+  }
+}
+
+.category-admin-card {
+  border: 1px solid var(--color-line);
+  border-radius: 18px !important;
+  box-shadow: none !important;
+
+  .MuiCardContent-root {
+    display: grid;
+    gap: 4px;
+    padding: 14px 14px 6px;
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--color-primary-dark);
+    font-size: 1rem;
+    font-weight: 950;
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+  }
+
+  .MuiCardActions-root {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 8px 14px 14px;
+
+    .MuiButton-root {
+      margin: 0;
+      min-height: 42px;
+    }
   }
 }
 
@@ -349,6 +444,15 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
+  .category-tools {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .category-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .finance-filter {
     display: flex;
     flex-wrap: wrap;
@@ -404,6 +508,10 @@
     b {
       text-align: right;
     }
+  }
+
+  .category-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

@@ -67,10 +67,26 @@
   }
 
   p {
-    min-height: 52px;
     color: var(--color-muted);
     line-height: 1.6;
-    margin: 0 0 18px;
+    margin: 0 0 12px;
+  }
+
+  &__stock {
+    display: inline-flex;
+    width: fit-content;
+    margin-bottom: 18px;
+    padding: 7px 10px;
+    border-radius: 999px;
+    background: #e7f8ed;
+    color: #16823a;
+    font-size: 0.82rem;
+    font-weight: 900;
+  }
+
+  &__stock--empty {
+    background: #fff0f2;
+    color: #c7364d;
   }
 
   &__footer {

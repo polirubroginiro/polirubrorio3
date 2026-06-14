@@ -42,3 +42,11 @@ export async function updateCategoryById(id: string, category: CategoryForm): Pr
   }
   return mapCategory(data);
 }
+
+export async function deleteCategoryById(id: string): Promise<void> {
+  const { error } = await supabase.from("categories").delete().eq("id", id);
+  if (error) {
+    console.error("Supabase categories error:", error);
+    throw error;
+  }
+}

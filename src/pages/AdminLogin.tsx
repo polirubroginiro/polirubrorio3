@@ -6,29 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { isSupabaseConfigured, supabaseConfigError } from "../services/supabase/client";
 import "../styles/AdminLogin.scss";
 
-const loginErrorMessage = (currentError: unknown) => {
-  const error = currentError as { message?: string; status?: number; code?: string; name?: string };
-  const message = `${error.message ?? ""} ${error.code ?? ""}`.toLowerCase();
-
-  if (message.includes("email not confirmed") || message.includes("email_not_confirmed")) {
-    return "El usuario no está confirmado";
-  }
-
-  if (message.includes("invalid login credentials") || message.includes("invalid_credentials")) {
-    return "Email o contraseña incorrectos";
-  }
-
-  if (
-    message.includes("failed to fetch") ||
-    message.includes("network") ||
-    message.includes("invalid api key") ||
-    error.status === 401
-  ) {
-    return "No se pudo conectar con Supabase";
-  }
-
-  return "Email o contraseña incorrectos";
-};
+const loginErrorMessage = () => "Email o contraseña incorrectos.";
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -53,8 +31,8 @@ export default function AdminLogin() {
       setIsSubmitting(true);
       await signIn(email.trim(), password);
       navigate("/admin");
-    } catch (currentError) {
-      setError(loginErrorMessage(currentError));
+    } catch {
+      setError(loginErrorMessage());
     } finally {
       setIsSubmitting(false);
     }
@@ -80,7 +58,7 @@ export default function AdminLogin() {
             autoFocus
           />
           <TextField
-            label="Contrasena"
+            label="Contraseña"
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}

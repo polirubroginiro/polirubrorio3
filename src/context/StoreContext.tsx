@@ -11,6 +11,7 @@ import type {
 } from "../types";
 import {
   createCategory,
+  deleteCategoryById,
   listCategories,
   updateCategoryById
 } from "../services/categories/categoriesService";
@@ -38,12 +39,13 @@ export type StoreContextValue = {
   isLoading: boolean;
   error: string | null;
   isReadOnlyDemo: boolean;
-  refreshStore: () => Promise<void>;
+  refreshStore: (includePrivateData?: boolean) => Promise<void>;
   addProduct: (product: ProductForm) => Promise<void>;
   updateProduct: (id: string, product: ProductForm) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   addCategory: (category: CategoryForm) => Promise<void>;
   updateCategory: (id: string, category: CategoryForm) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
   addFinanceEntry: (entry: TransactionForm) => Promise<void>;
   updateFinanceEntry: (id: string, entry: TransactionForm) => Promise<void>;
   deleteFinanceEntry: (id: string) => Promise<void>;
@@ -62,7 +64,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refreshStore = useCallback(async () => {
+  const refreshStore = useCallback(async (includePrivateData = false) => {
     setIsLoading(true);
     setError(null);
 
@@ -80,7 +82,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const [productsData, categoriesData, transactionsData, settingsData] = await Promise.all([
         listProducts(),
         listCategories(),
-        listTransactions(),
+        includePrivateData ? listTransactions() : Promise.resolve(defaultFinanceEntries),
         getBusinessSettings()
       ]);
 
@@ -160,6 +162,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               product.categoryId === id ? { ...product, categoryName: updated.name } : product
             )
           );
+        }),
+      deleteCategory: (id) =>
+        runMutation(async () => {
+          await deleteCategoryById(id);
+          setCategories((current) => current.filter((item) => item.id !== id));
         }),
       addFinanceEntry: (entry) =>
         runMutation(async () => {

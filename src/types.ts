@@ -14,6 +14,7 @@ export type Product = {
   name: string;
   description: string;
   price: number;
+  stock: number;
   imageUrl: string;
   categoryId: string;
   categoryName: string;
@@ -58,6 +59,7 @@ export type ProductForm = {
   name: string;
   description: string;
   price: number;
+  stock: number;
   imageUrl: string;
   categoryId: string;
   stockStatus: StockStatus;

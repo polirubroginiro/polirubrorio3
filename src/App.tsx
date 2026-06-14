@@ -15,7 +15,7 @@ function ProtectedAdmin() {
   const { refreshStore } = useStore();
 
   useEffect(() => {
-    if (session) void refreshStore();
+    if (session) void refreshStore(true);
   }, [refreshStore, session]);
 
   if (isLoading) return null;

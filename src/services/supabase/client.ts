@@ -24,8 +24,6 @@ export const isSupabaseConfigured = !supabaseConfigError;
 const supabaseClientUrl = isSupabaseConfigured ? supabaseUrl! : "http://localhost:54321";
 const supabaseClientAnonKey = isSupabaseConfigured ? supabaseAnonKey! : "missing-anon-key";
 
-console.error("Supabase env:", { hasUrl: !!supabaseUrl, hasKey: !!supabaseAnonKey });
-
 if (supabaseConfigError) {
   console.error(supabaseConfigError);
 }

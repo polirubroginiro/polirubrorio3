@@ -11,6 +11,7 @@ export default function AdminSettings() {
   const [form, setForm] = useState<StoreSettings>(settings);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setForm(settings);
@@ -19,6 +20,7 @@ export default function AdminSettings() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setFormError("");
+    if (isSaving) return;
 
     if (!form.businessName.trim()) {
       setFormError("El nombre del negocio es obligatorio.");
@@ -30,9 +32,16 @@ export default function AdminSettings() {
       return;
     }
 
-    await updateSettings({ ...form, whatsapp: onlyNumbers(form.whatsapp) });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2400);
+    try {
+      setIsSaving(true);
+      await updateSettings({ ...form, whatsapp: onlyNumbers(form.whatsapp) });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2400);
+    } catch {
+      setFormError("No se pudieron guardar los cambios. Revisá permisos o intentá nuevamente.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -54,12 +63,14 @@ export default function AdminSettings() {
             onChange={(event) => setForm({ ...form, businessName: event.target.value })}
             required
             fullWidth
+            disabled={isSaving}
           />
           <TextField
             label="Slogan"
             value={form.slogan}
             onChange={(event) => setForm({ ...form, slogan: event.target.value })}
             fullWidth
+            disabled={isSaving}
           />
           <TextField
             label="Titulo principal"
@@ -67,6 +78,7 @@ export default function AdminSettings() {
             onChange={(event) => setForm({ ...form, heroTitle: event.target.value })}
             fullWidth
             className="settings-form__wide"
+            disabled={isSaving}
           />
           <TextField
             label="Descripcion principal"
@@ -76,6 +88,7 @@ export default function AdminSettings() {
             multiline
             minRows={3}
             className="settings-form__wide"
+            disabled={isSaving}
           />
           <TextField
             label="WhatsApp"
@@ -83,25 +96,29 @@ export default function AdminSettings() {
             onChange={(event) => setForm({ ...form, whatsapp: event.target.value })}
             required
             fullWidth
-            helperText="Solo numero. Ejemplo: 3571000000 o 543571000000"
+            helperText="Solo numero. Ejemplo: 3571638022 o 543571638022"
+            disabled={isSaving}
           />
           <TextField
             label="Instagram"
             value={form.instagram}
             onChange={(event) => setForm({ ...form, instagram: event.target.value })}
             fullWidth
+            disabled={isSaving}
           />
           <TextField
             label="Direccion"
             value={form.address}
             onChange={(event) => setForm({ ...form, address: event.target.value })}
             fullWidth
+            disabled={isSaving}
           />
           <TextField
             label="Horarios"
             value={form.openingHours}
             onChange={(event) => setForm({ ...form, openingHours: event.target.value })}
             fullWidth
+            disabled={isSaving}
           />
           <TextField
             label="Sobre el polirubro"
@@ -111,10 +128,13 @@ export default function AdminSettings() {
             multiline
             minRows={4}
             className="settings-form__wide"
+            disabled={isSaving}
           />
 
           <div className="settings-form__actions">
-            <Button type="submit" variant="contained" startIcon={<SaveIcon />}>Guardar cambios</Button>
+            <Button type="submit" variant="contained" startIcon={<SaveIcon />} disabled={isSaving}>
+              {isSaving ? "Guardando..." : "Guardar cambios"}
+            </Button>
           </div>
         </form>
       </Paper>

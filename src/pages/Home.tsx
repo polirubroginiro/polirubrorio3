@@ -2,25 +2,25 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Box,
   Button,
-  Chip,
   CircularProgress,
   Container,
   Pagination,
-  Paper,
   Stack,
   TextField,
   Typography,
   useMediaQuery,
   useTheme
 } from "@mui/material";
+import Inventory2Icon from "@mui/icons-material/Inventory2";
 import SearchIcon from "@mui/icons-material/Search";
-import StorefrontIcon from "@mui/icons-material/Storefront";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import Header from "../components/Header";
+import Hero from "../components/Hero";
+import CategoryShowcase from "../components/CategoryShowcase";
+import EmptyState from "../components/EmptyState";
 import ProductCard from "../components/ProductCard";
 import Footer from "../components/Footer";
 import { useStore } from "../context/StoreContext";
-import { whatsappLink } from "../utils/format";
+import { PUBLIC_WHATSAPP_MESSAGE, PUBLIC_WHATSAPP_PHONE, whatsappLink } from "../utils/format";
 import "../styles/Home.scss";
 
 export default function Home() {
@@ -56,7 +56,15 @@ export default function Home() {
   );
   const pageCount = Math.max(1, Math.ceil(orderedProducts.length / productsPerPage));
   const visiblePageProducts = orderedProducts.slice((page - 1) * productsPerPage, page * productsPerPage);
-  const featuredCount = visibleProducts.filter((product) => product.isFeatured).length;
+  const hasSearch = search.trim().length > 0;
+  const emptyTitle = hasSearch ? "No encontramos productos con esa búsqueda" : "No hay productos disponibles todavía";
+  const emptyDescription = hasSearch
+    ? "Probá con otro nombre o consultanos por WhatsApp."
+    : "Estamos preparando nuevos productos para esta categoría. Consultanos por WhatsApp y te ayudamos.";
+
+  const openWhatsApp = () => {
+    window.open(whatsappLink(PUBLIC_WHATSAPP_PHONE, PUBLIC_WHATSAPP_MESSAGE), "_blank", "noopener,noreferrer");
+  };
 
   useEffect(() => {
     setPage(1);
@@ -70,47 +78,8 @@ export default function Home() {
     <Box className="public-page">
       <Header />
 
-      <Box component="section" className="landing-hero">
-        <Container maxWidth="xl">
-          <Stack className="landing-hero__grid">
-            <Stack className="landing-hero__copy">
-              <Chip label={settings.slogan || "Catalogo online"} className="landing-hero__chip" />
-              <Typography variant="h1">{settings.heroTitle}</Typography>
-              <Typography>{settings.heroSubtitle}</Typography>
-              <Stack className="landing-hero__actions">
-                <Button href="#catalogo" variant="contained" size="large" startIcon={<StorefrontIcon />}>
-                  Ver catalogo
-                </Button>
-                <Button
-                  component="a"
-                  href={whatsappLink(settings.whatsapp, "Hola, quiero consultar por productos del polirubro.")}
-                  target="_blank"
-                  variant="outlined"
-                  size="large"
-                  startIcon={<WhatsAppIcon />}
-                >
-                  Consultar
-                </Button>
-              </Stack>
-            </Stack>
-
-            <Paper className="landing-hero__panel">
-              <Stack className="landing-hero__metric">
-                <strong>{visibleProducts.length}</strong>
-                <span>productos</span>
-              </Stack>
-              <Stack className="landing-hero__metric">
-                <strong>{categories.length}</strong>
-                <span>categorias</span>
-              </Stack>
-              <Stack className="landing-hero__metric">
-                <strong>{featuredCount}</strong>
-                <span>destacados</span>
-              </Stack>
-            </Paper>
-          </Stack>
-        </Container>
-      </Box>
+      <Hero settings={settings} />
+      <CategoryShowcase onSelectCategory={setActiveCategory} />
 
       <Box component="section" id="catalogo" className="catalog-section">
         <Container maxWidth="xl">
@@ -166,10 +135,13 @@ export default function Home() {
                 )}
               </>
             ) : (
-              <Stack className="catalog-empty">
-                <Typography variant="h3">No encontramos productos.</Typography>
-                <Typography>Proba con otra categoria o escribinos por WhatsApp.</Typography>
-              </Stack>
+              <EmptyState
+                title={emptyTitle}
+                description={emptyDescription}
+                actionText="Consultar por WhatsApp"
+                onAction={openWhatsApp}
+                icon={<Inventory2Icon />}
+              />
             )}
           </Stack>
         </Container>

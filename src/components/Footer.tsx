@@ -4,7 +4,7 @@ import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import { useStore } from "../context/StoreContext";
-import { whatsappLink } from "../utils/format";
+import { PUBLIC_WHATSAPP_MESSAGE, PUBLIC_WHATSAPP_PHONE, whatsappLink } from "../utils/format";
 import "../styles/Footer.scss";
 
 export default function Footer() {
@@ -20,8 +20,8 @@ export default function Footer() {
         </div>
         <div>
           <h3>Contacto</h3>
-          <a href={whatsappLink(settings.whatsapp, "Hola, quiero consultar por productos.")} target="_blank">
-            <WhatsAppIcon /> WhatsApp {settings.whatsapp}
+          <a href={whatsappLink(PUBLIC_WHATSAPP_PHONE, PUBLIC_WHATSAPP_MESSAGE)} target="_blank">
+            <WhatsAppIcon /> WhatsApp {PUBLIC_WHATSAPP_PHONE}
           </a>
           {instagram && (
             <a href={`https://instagram.com/${instagram}`} target="_blank">

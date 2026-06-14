@@ -1,83 +1,81 @@
-import { Box, Button, Chip, Container } from "@mui/material";
+import { Box, Button, Chip, Container, Stack, Typography } from "@mui/material";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
-import FavoriteIcon from "@mui/icons-material/Favorite";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
+import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import StorefrontIcon from "@mui/icons-material/Storefront";
-import { useStore } from "../context/StoreContext";
-import { whatsappLink } from "../utils/format";
+import SupportAgentIcon from "@mui/icons-material/SupportAgent";
+import WhatsAppIcon from "@mui/icons-material/WhatsApp";
+import type { BusinessSettings } from "../types";
+import { PUBLIC_WHATSAPP_MESSAGE, PUBLIC_WHATSAPP_PHONE, whatsappLink } from "../utils/format";
 import "../styles/Hero.scss";
 
-export default function Hero() {
-  const { settings, visibleProducts, categories } = useStore();
-  const featuredCount = visibleProducts.filter((product) => product.isFeatured).length;
+const benefits = [
+  { label: "Atención personalizada", icon: <SupportAgentIcon /> },
+  { label: "Envíos a domicilio", icon: <LocalShippingIcon /> },
+  { label: "Mejores precios", icon: <LocalOfferIcon /> }
+];
+
+export default function Hero({ settings }: { settings: BusinessSettings }) {
+  const whatsappHref = whatsappLink(PUBLIC_WHATSAPP_PHONE, PUBLIC_WHATSAPP_MESSAGE);
 
   return (
-    <section className="hero">
+    <Box component="section" className="hero">
       <Container maxWidth="xl" className="hero__container">
-        <div className="hero__copy">
-          <Chip icon={<FavoriteIcon />} label="Atencion personalizada" className="hero__chip" />
-          <h1>{settings.heroTitle}</h1>
-          <p>{settings.heroSubtitle}</p>
-
-          <div className="hero__actions">
-            <Button href="#productos" variant="contained" size="large" startIcon={<StorefrontIcon />}>
-              Ver productos
-            </Button>
-            <Button
-              component="a"
-              href={whatsappLink(settings.whatsapp, "Hola, me ayudas a encontrar un producto?")}
-              target="_blank"
-              variant="outlined"
-              size="large"
-              startIcon={<WhatsAppIcon />}
-            >
-              Pedir ayuda
-            </Button>
-          </div>
-
-          <div className="hero__stats">
-            <div>
-              <strong>{visibleProducts.length}+</strong>
-              <span>productos cargados</span>
-            </div>
-            <div>
-              <strong>{categories.length}</strong>
-              <span>categorias</span>
-            </div>
-            <div>
-              <strong>{featuredCount}</strong>
-              <span>destacados</span>
-            </div>
-          </div>
-        </div>
-
-        <Box className="hero__visual">
-          <span className="hero__glow hero__glow--one" />
-          <span className="hero__glow hero__glow--two" />
-          <div className="hero-card hero-card--main">
-            <div className="hero-card__top">
-              <AutoAwesomeIcon />
-              <span>{settings.slogan}</span>
-            </div>
-            <h2>{settings.businessName}</h2>
-            <p>En nuestro polirubro encontras variedad, buenos precios y asesoramiento para elegir mejor.</p>
-            <div className="hero-card__list">
-              {categories.slice(0, 5).map((category) => (
-                <span key={category.id}>♡ {category.name}</span>
+        <Stack className="hero__content">
+          <Stack className="hero__copy">
+            <Chip
+              className="hero__badge"
+              icon={<AutoAwesomeIcon />}
+              label="Variedad, buenos precios y atención personalizada"
+            />
+            <Typography variant="h1">
+              Todo lo que necesitás,
+              <span>en un solo lugar</span>
+            </Typography>
+            <Typography className="hero__subtitle">
+              Artículos para el hogar, bazar, limpieza, juguetes y más. Calidad, confianza y las mejores ofertas te esperan.
+            </Typography>
+            <Stack className="hero__actions" direction="row">
+              <Button href="#catalogo" variant="contained" size="large" startIcon={<StorefrontIcon />}>
+                Ver catálogo
+              </Button>
+              <Button
+                component="a"
+                href={whatsappHref}
+                target="_blank"
+                variant="outlined"
+                size="large"
+                startIcon={<WhatsAppIcon />}
+              >
+                Consultar
+              </Button>
+            </Stack>
+            <Stack className="hero__benefits">
+              {benefits.map((benefit) => (
+                <div key={benefit.label}>
+                  {benefit.icon}
+                  <span>{benefit.label}</span>
+                </div>
               ))}
-            </div>
-          </div>
+            </Stack>
+          </Stack>
 
-          <div className="hero-card hero-card--small">
-            <LocalOfferIcon />
-            <div>
-              <strong>Ofertas y novedades</strong>
-              <span>Consulta por WhatsApp y te ayudamos.</span>
+          <Box className="hero__visual">
+            <span className="hero__spark hero__spark--one">✦</span>
+            <span className="hero__spark hero__spark--two">✧</span>
+            <div className="hero__image-shell">
+              <img src="/hero-polirubro-ecommerce.png" alt="Productos de limpieza, hogar y bazar en tonos rosados" />
             </div>
-          </div>
-        </Box>
+            <div className="hero__offer-card">
+              <LocalOfferIcon />
+              <div>
+                <strong>Ofertas todos los días</strong>
+                <span>Consultá novedades por WhatsApp</span>
+              </div>
+            </div>
+          </Box>
+        </Stack>
       </Container>
-    </section>
+    </Box>
   );
 }

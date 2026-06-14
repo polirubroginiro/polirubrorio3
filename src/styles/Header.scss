@@ -15,7 +15,7 @@
   }
 
   &__brand img {
-    width: 138px;
+    width: 124px;
     filter: drop-shadow(0 10px 20px rgba(217, 60, 120, 0.14));
   }
 
@@ -39,12 +39,16 @@
   &__actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-width: 0;
-  }
 
-  &__admin {
-    color: var(--color-primary-dark) !important;
+    .MuiButton-root {
+      min-height: 38px;
+      padding-inline: 12px;
+      border-radius: 999px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
   }
 
   &__menu {
@@ -98,9 +102,27 @@
     &__nav {
       display: none;
     }
+  }
+}
 
-    &__actions .MuiButton-root {
-      display: none;
+@media (max-width: 380px) {
+  .site-header {
+    &__content {
+      gap: 6px;
+    }
+
+    &__brand img {
+      width: 108px;
+    }
+
+    &__actions {
+      gap: 4px;
+
+      .MuiButton-root {
+        min-width: 0;
+        padding-inline: 9px;
+        font-size: 0.78rem;
+      }
     }
   }
 }

@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -8,6 +8,7 @@ import {
   CardContent,
   CardMedia,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -38,12 +39,18 @@ import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import type { Category, Product, ProductForm, StockStatus } from "../../types";
 import { useStore } from "../../context/StoreContext";
 import { formatCurrency, slugify, stockStatusLabel } from "../../utils/format";
+import {
+  getStorageUploadErrorMessage,
+  uploadProductImage,
+  validateProductImage
+} from "../../services/supabase/storageService";
 import "../../styles/AdminPages.scss";
 
 const emptyProduct: ProductForm = {
   name: "",
   categoryId: "",
   price: 0,
+  stock: 0,
   imageUrl: "",
   description: "",
   stockStatus: "in_stock",
@@ -51,17 +58,50 @@ const emptyProduct: ProductForm = {
   isVisible: true
 };
 
+type ProductEditorForm = Omit<ProductForm, "price" | "stock"> & {
+  price: string;
+  stock: string;
+};
+
+const toEditorForm = (product: ProductForm): ProductEditorForm => ({
+  ...product,
+  price: String(product.price),
+  stock: String(product.stock)
+});
+
 export default function AdminProducts() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
-  const { products, categories, addProduct, updateProduct, deleteProduct, addCategory, updateCategory, error } = useStore();
+  const {
+    products,
+    categories,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    isLoading,
+    error
+  } = useStore();
   const [open, setOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
-  const [form, setForm] = useState<ProductForm>(emptyProduct);
+  const [form, setForm] = useState<ProductEditorForm>(toEditorForm(emptyProduct));
   const [search, setSearch] = useState("");
   const [formError, setFormError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [productActionId, setProductActionId] = useState<string | null>(null);
   const [categoryName, setCategoryName] = useState("");
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [categorySearch, setCategorySearch] = useState("");
+  const [categorySort, setCategorySort] = useState<"asc" | "desc">("asc");
+  const [categoryError, setCategoryError] = useState("");
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
 
   const filteredProducts = useMemo(() => {
     const text = search.toLowerCase().trim();
@@ -71,10 +111,29 @@ export default function AdminProducts() {
     );
   }, [products, search]);
 
+  const productCountByCategory = useMemo(
+    () =>
+      products.reduce<Record<string, number>>((counts, product) => {
+        counts[product.categoryId] = (counts[product.categoryId] ?? 0) + 1;
+        return counts;
+      }, {}),
+    [products]
+  );
+
+  const filteredCategories = useMemo(() => {
+    const text = categorySearch.toLowerCase().trim();
+    return categories
+      .filter((category) => !text || category.name.toLowerCase().includes(text))
+      .sort((a, b) =>
+        categorySort === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
+      );
+  }, [categories, categorySearch, categorySort]);
+
   const toForm = (product: Product): ProductForm => ({
     name: product.name,
     categoryId: product.categoryId,
     price: product.price,
+    stock: product.stock,
     imageUrl: product.imageUrl,
     description: product.description,
     stockStatus: product.stockStatus,
@@ -82,28 +141,68 @@ export default function AdminProducts() {
     isVisible: product.isVisible
   });
 
+  const clearMessages = () => {
+    setFormError("");
+    setActionError("");
+    setCategoryError("");
+    setSuccess("");
+  };
+
   const openCreate = () => {
     setEditingProduct(null);
-    setForm({ ...emptyProduct, categoryId: categories[0]?.id ?? "" });
-    setFormError("");
+    setForm(toEditorForm({ ...emptyProduct, categoryId: categories[0]?.id ?? "" }));
+    setSelectedImage(null);
+    setImagePreview("");
+    clearMessages();
     setOpen(true);
   };
 
   const openEdit = (product: Product) => {
     setEditingProduct(product);
-    setForm(toForm(product));
-    setFormError("");
+    setForm(toEditorForm(toForm(product)));
+    setSelectedImage(null);
+    setImagePreview(product.imageUrl);
+    clearMessages();
     setOpen(true);
+  };
+
+  const selectImage = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    setFormError("");
+    setSuccess("");
+
+    if (!file) return;
+
+    const validationError = validateProductImage(file);
+    if (validationError) {
+      setSelectedImage(null);
+      setImagePreview(form.imageUrl);
+      setFormError(validationError);
+      return;
+    }
+
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    setFormError("");
+    setActionError("");
+    setSuccess("");
+
+    if (isSaving) return;
+
+    const parsedPrice = Number(form.price);
+    const parsedStock = Number(form.stock);
     const normalizedForm = {
       ...form,
       name: form.name.trim(),
       description: form.description.trim(),
       imageUrl: form.imageUrl.trim(),
-      price: Number(form.price)
+      price: parsedPrice,
+      stock: parsedStock
     };
 
     if (!normalizedForm.name) {
@@ -111,65 +210,156 @@ export default function AdminProducts() {
       return;
     }
 
-    if (Number.isNaN(normalizedForm.price) || normalizedForm.price < 0) {
+    if (!form.price.trim() || Number.isNaN(normalizedForm.price) || normalizedForm.price < 0) {
       setFormError("El precio debe ser un numero mayor o igual a cero.");
       return;
     }
 
+    if (!form.stock.trim() || !Number.isInteger(normalizedForm.stock) || normalizedForm.stock < 0) {
+      setFormError("El stock debe ser un numero entero mayor o igual a cero.");
+      return;
+    }
+
     if (!normalizedForm.categoryId) {
-      setFormError("Elegi una categoria.");
+      setFormError("Elegí una categoría.");
       return;
     }
 
     try {
-      if (editingProduct) await updateProduct(editingProduct.id, normalizedForm);
-      else await addProduct(normalizedForm);
+      setIsSaving(true);
+      let imageMessage = "";
+      let productToSave = normalizedForm;
+
+      if (selectedImage) {
+        setIsUploadingImage(true);
+        const publicImageUrl = await uploadProductImage(selectedImage);
+        productToSave = { ...normalizedForm, imageUrl: publicImageUrl };
+        setForm((current) => ({ ...current, imageUrl: publicImageUrl }));
+        imageMessage = " Imagen subida correctamente.";
+      }
+
+      if (editingProduct) await updateProduct(editingProduct.id, productToSave);
+      else await addProduct(productToSave);
+      setSelectedImage(null);
+      setSuccess(`${editingProduct ? "Producto actualizado correctamente." : "Producto creado correctamente."}${imageMessage}`);
       setOpen(false);
-    } catch {
-      setFormError("Ocurrió un error inesperado. Contactate con soporte.");
+    } catch (currentError) {
+      console.error("Product save error:", currentError);
+      setFormError(selectedImage ? getStorageUploadErrorMessage(currentError) : "Ocurrió un error inesperado. Contactate con soporte.");
+    } finally {
+      setIsUploadingImage(false);
+      setIsSaving(false);
     }
   };
 
   const submitCategory = async (event: FormEvent) => {
     event.preventDefault();
-    const name = categoryName.trim();
-    if (!name) return;
+    setCategoryError("");
+    setActionError("");
+    setSuccess("");
+    if (isSaving) return;
 
-    if (editingCategory) {
-      await updateCategory(editingCategory.id, { name, slug: slugify(name) });
-      setEditingCategory(null);
-    } else {
-      await addCategory({ name, slug: slugify(name) });
+    const name = categoryName.trim();
+    if (!name) {
+      setCategoryError("La categoría necesita un nombre.");
+      return;
     }
 
-    setCategoryName("");
+    try {
+      setIsSaving(true);
+      if (editingCategory) {
+        await updateCategory(editingCategory.id, { name, slug: slugify(name) });
+        setEditingCategory(null);
+        setSuccess("Categoria actualizada correctamente.");
+      } else {
+        await addCategory({ name, slug: slugify(name) });
+        setSuccess("Categoria creada correctamente.");
+      }
+      setCategoryName("");
+    } catch {
+      setCategoryError("Ocurrió un error inesperado. Contactate con soporte.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const removeProduct = async (product: Product) => {
     if (window.confirm(`Eliminar "${product.name}"? Esta accion no se puede deshacer.`)) {
-      await deleteProduct(product.id);
+      try {
+        setActionError("");
+        setSuccess("");
+        setProductActionId(product.id);
+        await deleteProduct(product.id);
+        setSuccess("Producto eliminado correctamente.");
+      } catch {
+        setSuccess("");
+        setActionError("No se pudo eliminar el producto. Revisá permisos o intentá nuevamente.");
+      } finally {
+        setProductActionId(null);
+      }
     }
   };
 
   const toggleProduct = async (product: Product, patch: Partial<ProductForm>) => {
-    await updateProduct(product.id, { ...toForm(product), ...patch });
+    try {
+      setActionError("");
+      setSuccess("");
+      setProductActionId(product.id);
+      await updateProduct(product.id, { ...toForm(product), ...patch });
+      setSuccess("Producto actualizado correctamente.");
+    } catch {
+      setActionError("No se pudo actualizar el producto. Revisá permisos o intentá nuevamente.");
+    } finally {
+      setProductActionId(null);
+    }
+  };
+
+  const removeCategory = async (category: Category) => {
+    setCategoryError("");
+    setSuccess("");
+
+    if ((productCountByCategory[category.id] ?? 0) > 0) {
+      setCategoryError("Esta categoría tiene productos asociados. Debés reasignarlos o eliminarlos primero.");
+      return;
+    }
+
+    if (!window.confirm("¿Estás seguro de que querés eliminar esta categoría?")) return;
+
+    try {
+      setDeletingCategoryId(category.id);
+      await deleteCategory(category.id);
+      if (editingCategory?.id === category.id) {
+        setEditingCategory(null);
+        setCategoryName("");
+      }
+      setSuccess("Categoria eliminada correctamente.");
+    } catch {
+      setCategoryError("Ocurrió un error inesperado. Contactate con soporte.");
+    } finally {
+      setDeletingCategoryId(null);
+    }
   };
 
   const productActions = (product: Product) => (
     <>
-      <Button startIcon={<EditIcon />} onClick={() => openEdit(product)}>
+      <Button startIcon={<EditIcon />} onClick={() => openEdit(product)} disabled={productActionId === product.id}>
         Editar
       </Button>
       <Button
         startIcon={product.isVisible ? <VisibilityOffIcon /> : <VisibilityIcon />}
         onClick={() => toggleProduct(product, { isVisible: !product.isVisible })}
+        disabled={productActionId === product.id}
       >
         {product.isVisible ? "Ocultar" : "Mostrar"}
       </Button>
-      <Button startIcon={<StarIcon />} onClick={() => toggleProduct(product, { isFeatured: !product.isFeatured })}>
+      <Button
+        startIcon={<StarIcon />}
+        onClick={() => toggleProduct(product, { isFeatured: !product.isFeatured })}
+        disabled={productActionId === product.id}
+      >
         {product.isFeatured ? "Quitar destacado" : "Destacar"}
       </Button>
-      <Button color="error" startIcon={<DeleteIcon />} onClick={() => removeProduct(product)}>
+      <Button color="error" startIcon={<DeleteIcon />} onClick={() => removeProduct(product)} disabled={productActionId === product.id}>
         Eliminar
       </Button>
     </>
@@ -189,34 +379,69 @@ export default function AdminProducts() {
       </div>
 
       {error && <Alert severity="warning">{error}</Alert>}
+      {actionError && <Alert severity="error">{actionError}</Alert>}
+      {success && <Alert severity="success">{success}</Alert>}
 
       <Paper className="admin-panel-card">
         <h2>Categorias</h2>
+        {categoryError && <Alert severity="error" sx={{ mb: 2 }}>{categoryError}</Alert>}
         <form onSubmit={submitCategory} className="category-form">
           <TextField
-            label={editingCategory ? "Editar categoria" : "Nueva categoria"}
+            label={editingCategory ? "Editar categoría" : "Nueva categoría"}
             value={categoryName}
             onChange={(event) => setCategoryName(event.target.value)}
             fullWidth
+            required
+            disabled={isSaving}
           />
-          <Button type="submit" variant="contained">
-            {editingCategory ? "Actualizar" : "Agregar"}
+          <Button type="submit" variant="contained" disabled={isSaving}>
+            {isSaving ? "Guardando..." : editingCategory ? "Actualizar" : "Agregar"}
           </Button>
-          {editingCategory && <Button onClick={() => { setEditingCategory(null); setCategoryName(""); }}>Cancelar</Button>}
+          {editingCategory && <Button disabled={isSaving} onClick={() => { setEditingCategory(null); setCategoryName(""); }}>Cancelar</Button>}
         </form>
-        <div className="category-list">
-          {categories.map((category) => (
-            <Button
-              key={category.id}
-              variant="outlined"
-              onClick={() => {
-                setEditingCategory(category);
-                setCategoryName(category.name);
-              }}
-            >
-              {category.name}
-            </Button>
+        <div className="category-tools">
+          <TextField
+            label="Buscar categorías"
+            value={categorySearch}
+            onChange={(event) => setCategorySearch(event.target.value)}
+            size="small"
+            fullWidth
+          />
+          <Button variant="outlined" onClick={() => setCategorySort((current) => (current === "asc" ? "desc" : "asc"))}>
+            Orden {categorySort === "asc" ? "A-Z" : "Z-A"}
+          </Button>
+        </div>
+        <div className="category-list category-list--managed">
+          {filteredCategories.map((category) => (
+            <Card key={category.id} className="category-admin-card">
+              <CardContent>
+                <Typography variant="h3">{category.name}</Typography>
+                <Typography>{productCountByCategory[category.id] ?? 0} productos asociados</Typography>
+              </CardContent>
+              <CardActions>
+                <Button
+                  startIcon={<EditIcon />}
+                  onClick={() => {
+                    setEditingCategory(category);
+                    setCategoryName(category.name);
+                    setCategoryError("");
+                  }}
+                  disabled={isSaving || deletingCategoryId === category.id}
+                >
+                  Editar
+                </Button>
+                <Button
+                  color="error"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => removeCategory(category)}
+                  disabled={isSaving || deletingCategoryId === category.id}
+                >
+                  {deletingCategoryId === category.id ? "Eliminando..." : "Eliminar"}
+                </Button>
+              </CardActions>
+            </Card>
           ))}
+          {filteredCategories.length === 0 && <Typography className="empty-state">No hay categorías para mostrar.</Typography>}
         </div>
       </Paper>
 
@@ -229,7 +454,12 @@ export default function AdminProducts() {
           className="admin-search"
         />
 
-        {isMobile ? (
+        {isLoading ? (
+          <Stack className="admin-loading">
+            <CircularProgress />
+            <Typography>Cargando productos y categorias...</Typography>
+          </Stack>
+        ) : isMobile ? (
           <Stack className="admin-product-cards">
             {filteredProducts.length === 0 ? (
               <Typography className="empty-state">No hay productos cargados.</Typography>
@@ -241,11 +471,12 @@ export default function AdminProducts() {
                     <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", mb: 1 }}>
                       <Chip size="small" label={product.categoryName} />
                       <Chip size="small" label={stockStatusLabel(product.stockStatus)} color={product.stockStatus === "out_of_stock" ? "default" : "primary"} />
+                      <Chip size="small" label={product.stock > 0 ? `Stock ${product.stock}` : "Sin stock"} color={product.stock > 0 ? "success" : "default"} />
                       {product.isFeatured && <Chip size="small" label="Destacado" color="secondary" />}
                       {!product.isVisible && <Chip size="small" label="Oculto" />}
                     </Stack>
                     <Typography variant="h3">{product.name}</Typography>
-                    <Typography>{product.description}</Typography>
+                    {product.description && <Typography>{product.description}</Typography>}
                     <strong>{formatCurrency(product.price)}</strong>
                   </CardContent>
                   <CardActions>{productActions(product)}</CardActions>
@@ -279,30 +510,38 @@ export default function AdminProducts() {
                           <img src={product.imageUrl || "/logo-rocio.svg"} alt={product.name} />
                           <div>
                             <strong>{product.name}</strong>
-                            <span>{product.description}</span>
+                            {product.description && <span>{product.description}</span>}
                           </div>
                         </div>
                       </TableCell>
                       <TableCell>{product.categoryName}</TableCell>
                       <TableCell>{formatCurrency(product.price)}</TableCell>
-                      <TableCell>{stockStatusLabel(product.stockStatus)}</TableCell>
+                      <TableCell>{product.stock > 0 ? product.stock : "Sin stock"}</TableCell>
                       <TableCell>
                         <Box className="table-status">
-                          {product.isVisible ? "Visible" : "Oculto"}
+                          {stockStatusLabel(product.stockStatus)} / {product.isVisible ? "Visible" : "Oculto"}
                           {product.isFeatured ? " / Destacado" : ""}
                         </Box>
                       </TableCell>
                       <TableCell align="right">
-                        <IconButton onClick={() => openEdit(product)} aria-label="Editar producto">
+                        <IconButton onClick={() => openEdit(product)} aria-label="Editar producto" disabled={productActionId === product.id}>
                           <EditIcon />
                         </IconButton>
-                        <IconButton onClick={() => toggleProduct(product, { isVisible: !product.isVisible })} aria-label="Cambiar visibilidad">
+                        <IconButton
+                          onClick={() => toggleProduct(product, { isVisible: !product.isVisible })}
+                          aria-label="Cambiar visibilidad"
+                          disabled={productActionId === product.id}
+                        >
                           {product.isVisible ? <VisibilityOffIcon /> : <VisibilityIcon />}
                         </IconButton>
-                        <IconButton onClick={() => toggleProduct(product, { isFeatured: !product.isFeatured })} aria-label="Cambiar destacado">
+                        <IconButton
+                          onClick={() => toggleProduct(product, { isFeatured: !product.isFeatured })}
+                          aria-label="Cambiar destacado"
+                          disabled={productActionId === product.id}
+                        >
                           <StarIcon color={product.isFeatured ? "primary" : "inherit"} />
                         </IconButton>
-                        <IconButton onClick={() => removeProduct(product)} aria-label="Eliminar producto">
+                        <IconButton onClick={() => removeProduct(product)} aria-label="Eliminar producto" disabled={productActionId === product.id}>
                           <DeleteIcon />
                         </IconButton>
                       </TableCell>
@@ -315,7 +554,7 @@ export default function AdminProducts() {
         )}
       </Paper>
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="md">
+      <Dialog open={open} onClose={() => !isSaving && setOpen(false)} fullWidth maxWidth="md">
         <form onSubmit={submit}>
           <DialogTitle>{editingProduct ? "Editar producto" : "Crear producto"}</DialogTitle>
           <DialogContent className="form-grid">
@@ -326,6 +565,7 @@ export default function AdminProducts() {
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               required
               fullWidth
+              disabled={isSaving}
             />
             <TextField
               label="Categoria"
@@ -334,6 +574,7 @@ export default function AdminProducts() {
               onChange={(event) => setForm({ ...form, categoryId: event.target.value })}
               required
               fullWidth
+              disabled={isSaving}
             >
               {categories.map((category) => (
                 <MenuItem key={category.id} value={category.id}>
@@ -345,18 +586,30 @@ export default function AdminProducts() {
               label="Precio"
               type="number"
               value={form.price}
-              onChange={(event) => setForm({ ...form, price: Number(event.target.value) })}
+              onChange={(event) => setForm({ ...form, price: event.target.value })}
               required
               fullWidth
+              disabled={isSaving}
               slotProps={{ htmlInput: { inputMode: "decimal", step: "0.01", min: "0" } }}
             />
             <TextField
               label="Stock"
+              type="number"
+              value={form.stock}
+              onChange={(event) => setForm({ ...form, stock: event.target.value })}
+              required
+              fullWidth
+              disabled={isSaving}
+              slotProps={{ htmlInput: { inputMode: "numeric", step: "1", min: "0" } }}
+            />
+            <TextField
+              label="Estado de stock"
               select
               value={form.stockStatus}
               onChange={(event) => setForm({ ...form, stockStatus: event.target.value as StockStatus })}
               required
               fullWidth
+              disabled={isSaving}
             >
               <MenuItem value="in_stock">Disponible</MenuItem>
               <MenuItem value="low_stock">Stock bajo</MenuItem>
@@ -369,31 +622,57 @@ export default function AdminProducts() {
               fullWidth
               className="form-grid__wide"
               helperText="Pega el link de una imagen. Si lo dejas vacio se usa un diseño de marca."
+              disabled={isSaving}
             />
+            <Stack className="image-upload form-grid__wide">
+              <Stack direction="row" className="image-upload__actions">
+                <Button component="label" variant="outlined" disabled={isSaving}>
+                  Seleccionar imagen
+                  <input hidden type="file" accept="image/*" onChange={selectImage} />
+                </Button>
+                {isUploadingImage && (
+                  <Stack direction="row" className="image-upload__status">
+                    <CircularProgress size={18} />
+                    <span>Subiendo imagen...</span>
+                  </Stack>
+                )}
+              </Stack>
+              <Typography className="image-upload__hint">
+                JPG, PNG, WEBP o GIF. Maximo 5 MB. En celular podes elegir galeria o camara si el navegador lo permite.
+              </Typography>
+              {(imagePreview || form.imageUrl) && (
+                <div className="image-upload__preview">
+                  <img src={imagePreview || form.imageUrl} alt="Preview del producto" />
+                </div>
+              )}
+            </Stack>
             <TextField
               label="Descripcion"
               value={form.description}
               onChange={(event) => setForm({ ...form, description: event.target.value })}
-              required
               fullWidth
               multiline
               minRows={3}
               className="form-grid__wide"
+              disabled={isSaving}
+              helperText="Opcional"
             />
             <Stack className="form-grid__switches">
               <FormControlLabel
-                control={<Switch checked={form.isFeatured} onChange={(event) => setForm({ ...form, isFeatured: event.target.checked })} />}
+                control={<Switch checked={form.isFeatured} disabled={isSaving} onChange={(event) => setForm({ ...form, isFeatured: event.target.checked })} />}
                 label="Destacado"
               />
               <FormControlLabel
-                control={<Switch checked={form.isVisible} onChange={(event) => setForm({ ...form, isVisible: event.target.checked })} />}
+                control={<Switch checked={form.isVisible} disabled={isSaving} onChange={(event) => setForm({ ...form, isVisible: event.target.checked })} />}
                 label="Visible en la web"
               />
             </Stack>
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" variant="contained">Guardar</Button>
+            <Button onClick={() => setOpen(false)} disabled={isSaving}>Cancelar</Button>
+            <Button type="submit" variant="contained" disabled={isSaving}>
+              {isUploadingImage ? "Subiendo imagen..." : isSaving ? "Guardando..." : "Guardar"}
+            </Button>
           </DialogActions>
         </form>
       </Dialog>
