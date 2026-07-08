@@ -10,8 +10,11 @@
     padding-bottom: 36px;
 
     img {
-      width: 170px;
-      margin-bottom: 16px;
+      width: clamp(84px, 22vw, 116px);
+      height: auto;
+      max-height: 116px;
+      object-fit: contain;
+      margin: 0 auto 16px;
     }
 
     p,
@@ -57,7 +60,9 @@
     padding-bottom: 50px;
 
     img {
-      width: 210px;
+      width: clamp(112px, 10vw, 140px);
+      max-height: 140px;
+      margin-inline: auto;
     }
   }
 }

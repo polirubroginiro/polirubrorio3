@@ -13,11 +13,13 @@ import {
   Typography
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import type { AccountPayment, Customer, CustomerForm, PaymentMethod, Sale } from "../../types";
 import {
   createCustomer,
+  deleteCustomerById,
   listAccountPayments,
   listCustomers,
   listSales,
@@ -25,6 +27,7 @@ import {
   updateCustomer
 } from "../../services/sales/salesService";
 import { formatCurrency } from "../../utils/format";
+import CustomPagination, { getPageCount, getPageItems } from "../../components/CustomPagination";
 import "../../styles/AdminPages.scss";
 
 const emptyCustomer: CustomerForm = { fullName: "", phone: "", dni: "" };
@@ -49,6 +52,9 @@ export default function AdminCustomers() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [customersPage, setCustomersPage] = useState(1);
+  const [salesPage, setSalesPage] = useState(1);
+  const [paymentsPage, setPaymentsPage] = useState(1);
 
   const reload = async () => {
     const [customersData, salesData, paymentsData] = await Promise.all([
@@ -76,6 +82,29 @@ export default function AdminCustomers() {
     () => payments.filter((payment) => payment.customerId === selectedCustomerId),
     [payments, selectedCustomerId]
   );
+  const customersPageCount = getPageCount(customers.length);
+  const salesPageCount = getPageCount(customerSales.length);
+  const paymentsPageCount = getPageCount(customerPayments.length);
+  const paginatedCustomers = getPageItems(customers, customersPage);
+  const paginatedCustomerSales = getPageItems(customerSales, salesPage);
+  const paginatedCustomerPayments = getPageItems(customerPayments, paymentsPage);
+
+  useEffect(() => {
+    setSalesPage(1);
+    setPaymentsPage(1);
+  }, [selectedCustomerId]);
+
+  useEffect(() => {
+    if (customersPage > customersPageCount) setCustomersPage(customersPageCount);
+  }, [customersPage, customersPageCount]);
+
+  useEffect(() => {
+    if (salesPage > salesPageCount) setSalesPage(salesPageCount);
+  }, [salesPage, salesPageCount]);
+
+  useEffect(() => {
+    if (paymentsPage > paymentsPageCount) setPaymentsPage(paymentsPageCount);
+  }, [paymentsPage, paymentsPageCount]);
 
   const openCreate = () => {
     setEditingCustomer(null);
@@ -120,6 +149,10 @@ export default function AdminCustomers() {
     event.preventDefault();
     setError("");
     const amount = Number(paymentAmount);
+    if (selectedCustomer && amount > selectedCustomer.pendingBalance) {
+      setError("El pago no puede ser mayor a la deuda pendiente.");
+      return;
+    }
     if (!selectedCustomerId || amount <= 0) {
       setError("Ingresá un monto válido para registrar el pago.");
       return;
@@ -139,8 +172,44 @@ export default function AdminCustomers() {
       setPaymentNote("");
       setMessage("Pago registrado correctamente.");
       await reload();
+    } catch (currentError) {
+      const messageText = currentError instanceof Error ? currentError.message : "";
+      setError(messageText.toLowerCase().includes("deuda") ? "El pago no puede ser mayor a la deuda pendiente." : "No se pudo registrar el pago.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const removeCustomer = async (customer: Customer) => {
+    setError("");
+    setMessage("");
+
+    if (customer.pendingBalance > 0) {
+      setError("Este cliente tiene deuda pendiente. Primero debés cancelar o saldar la cuenta corriente.");
+      return;
+    }
+
+    const hasSales = sales.some((sale) => sale.customerId === customer.id);
+    const confirmationMessage = hasSales
+      ? "Este cliente tiene ventas asociadas. ¿Querés archivarlo de forma segura sin borrar el historial?"
+      : "¿Seguro que querés eliminar este cliente?";
+
+    if (!window.confirm(confirmationMessage)) return;
+
+    try {
+      setIsSaving(true);
+      await deleteCustomerById(customer.id);
+      setMessage("Cliente eliminado correctamente.");
+      const nextCustomers = await listCustomers();
+      const nextSelection = nextCustomers.find((item) => item.id !== customer.id)?.id ?? "";
+      setCustomers(nextCustomers);
+      setSelectedCustomerId(nextSelection);
+      const [salesData, paymentsData] = await Promise.all([listSales(), listAccountPayments()]);
+      setSales(salesData);
+      setPayments(paymentsData);
+      setCustomersPage(1);
     } catch {
-      setError("No se pudo registrar el pago.");
+      setError("No se pudo eliminar el cliente.");
     } finally {
       setIsSaving(false);
     }
@@ -169,7 +238,7 @@ export default function AdminCustomers() {
             {customers.length === 0 ? (
               <Typography className="empty-state">Todavía no hay clientes cargados.</Typography>
             ) : (
-              customers.map((customer) => (
+              paginatedCustomers.map((customer) => (
                 <button
                   key={customer.id}
                   type="button"
@@ -183,6 +252,7 @@ export default function AdminCustomers() {
               ))
             )}
           </Stack>
+          <CustomPagination page={customersPage} totalPages={customersPageCount} onPageChange={setCustomersPage} />
         </Paper>
 
         <Paper className="admin-panel-card">
@@ -199,6 +269,9 @@ export default function AdminCustomers() {
                 <Button variant="contained" startIcon={<PaymentsIcon />} onClick={() => setPaymentDialogOpen(true)}>
                   Registrar pago
                 </Button>
+                <Button color="error" startIcon={<DeleteIcon />} onClick={() => removeCustomer(selectedCustomer)} disabled={isSaving}>
+                  Eliminar cliente
+                </Button>
               </Stack>
             )}
           </div>
@@ -209,7 +282,7 @@ export default function AdminCustomers() {
               {customerSales.length === 0 ? (
                 <p className="empty-state">Este cliente no tiene ventas registradas.</p>
               ) : (
-                customerSales.map((sale) => (
+                paginatedCustomerSales.map((sale) => (
                   <article key={sale.id} className="movement-card">
                     <div>
                       <strong>{new Date(sale.saleDate).toLocaleString("es-AR")}</strong>
@@ -220,12 +293,13 @@ export default function AdminCustomers() {
                   </article>
                 ))
               )}
+              <CustomPagination page={salesPage} totalPages={salesPageCount} onPageChange={setSalesPage} />
 
               <h3>Pagos</h3>
               {customerPayments.length === 0 ? (
                 <p className="empty-state">Todavía no hay pagos registrados.</p>
               ) : (
-                customerPayments.map((payment) => (
+                paginatedCustomerPayments.map((payment) => (
                   <article key={payment.id} className="movement-card movement-card--payment">
                     <div>
                       <strong>{new Date(payment.paymentDate).toLocaleString("es-AR")}</strong>
@@ -236,6 +310,7 @@ export default function AdminCustomers() {
                   </article>
                 ))
               )}
+              <CustomPagination page={paymentsPage} totalPages={paymentsPageCount} onPageChange={setPaymentsPage} />
             </div>
           )}
         </Paper>

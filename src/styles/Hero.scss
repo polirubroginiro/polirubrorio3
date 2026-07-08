@@ -49,6 +49,14 @@
     align-items: flex-start;
   }
 
+  &__brand-mark {
+    width: clamp(78px, 22vw, 132px);
+    height: auto;
+    max-height: 132px;
+    object-fit: contain;
+    filter: drop-shadow(0 14px 28px rgba(143, 31, 82, 0.12));
+  }
+
   &__badge {
     max-width: 100%;
     height: auto !important;
@@ -251,6 +259,11 @@
 
     &__copy {
       gap: 18px;
+    }
+
+    &__brand-mark {
+      width: clamp(120px, 12vw, 168px);
+      max-height: 168px;
     }
 
     h1 {

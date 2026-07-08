@@ -4,6 +4,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import MenuIcon from "@mui/icons-material/Menu";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import { Link } from "react-router-dom";
+import { BRAND_LOGOS } from "../config/branding";
 import { useStore } from "../context/StoreContext";
 import { PUBLIC_WHATSAPP_MESSAGE, PUBLIC_WHATSAPP_PHONE, whatsappLink } from "../utils/format";
 import "../styles/Header.scss";
@@ -19,7 +20,7 @@ export default function Header() {
     <header className="site-header">
       <Container maxWidth="xl" className="site-header__content">
         <Link to="/" className="site-header__brand" aria-label="Ir al inicio">
-          <img src="/logo-rocio.svg" alt={settings.businessName} />
+          <img src={BRAND_LOGOS.navbar} alt={settings.businessName} />
         </Link>
 
         <nav className="site-header__nav">
@@ -41,7 +42,7 @@ export default function Header() {
 
       <Drawer anchor="right" open={drawerOpen} onClose={closeDrawer} slotProps={{ paper: { className: "site-drawer" } }}>
         <div className="site-drawer__top">
-          <img src="/logo-rocio.svg" alt={settings.businessName} />
+          <img src={BRAND_LOGOS.navbar} alt={settings.businessName} loading="lazy" />
           <IconButton onClick={closeDrawer} aria-label="Cerrar menu">
             <CloseIcon />
           </IconButton>

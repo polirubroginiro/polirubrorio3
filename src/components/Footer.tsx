@@ -3,6 +3,7 @@ import InstagramIcon from "@mui/icons-material/Instagram";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import { BRAND_LOGOS } from "../config/branding";
 import { useStore } from "../context/StoreContext";
 import { PUBLIC_WHATSAPP_MESSAGE, PUBLIC_WHATSAPP_PHONE, whatsappLink } from "../utils/format";
 import "../styles/Footer.scss";
@@ -15,7 +16,7 @@ export default function Footer() {
     <footer className="footer" id="contacto">
       <Container maxWidth="xl" className="footer__grid">
         <div>
-          <img src="/logo-rocio.svg" alt={settings.businessName} />
+          <img src={BRAND_LOGOS.footer} alt={settings.businessName} loading="lazy" />
           <p>{settings.heroSubtitle}</p>
         </div>
         <div>

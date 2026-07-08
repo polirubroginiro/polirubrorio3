@@ -5,6 +5,7 @@ import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import StorefrontIcon from "@mui/icons-material/Storefront";
 import SupportAgentIcon from "@mui/icons-material/SupportAgent";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
+import { BRAND_LOGOS } from "../config/branding";
 import type { BusinessSettings } from "../types";
 import { PUBLIC_WHATSAPP_MESSAGE, PUBLIC_WHATSAPP_PHONE, whatsappLink } from "../utils/format";
 import "../styles/Hero.scss";
@@ -23,6 +24,7 @@ export default function Hero({ settings }: { settings: BusinessSettings }) {
       <Container maxWidth="xl" className="hero__container">
         <Stack className="hero__content">
           <Stack className="hero__copy">
+            <img className="hero__brand-mark" src={BRAND_LOGOS.hero} alt={settings.businessName} />
             <Chip
               className="hero__badge"
               icon={<AutoAwesomeIcon />}

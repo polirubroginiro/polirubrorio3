@@ -1,6 +1,6 @@
 import { isSupabaseConfigured, supabase } from "./client";
 
-const PRODUCT_IMAGES_BUCKET = "product-images";
+export const PRODUCT_IMAGES_BUCKET = "product-images";
 
 const extensionByMime: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -46,6 +46,49 @@ export function getStorageUploadErrorMessage(error: unknown): string {
   if (isBucketNotFoundError(error)) return "El bucket de imágenes no está configurado.";
   if (error instanceof Error && error.message) return error.message;
   return "No se pudo subir la imagen.";
+}
+
+export function normalizeProductImageUrl(value: string | null | undefined): string {
+  const imageValue = value?.trim() ?? "";
+
+  if (!imageValue || imageValue.startsWith("blob:")) return "";
+  if (/^https?:\/\//i.test(imageValue)) return imageValue;
+
+  const path = imageValue
+    .replace(/^\/+/, "")
+    .replace(new RegExp(`^${PRODUCT_IMAGES_BUCKET}/`), "");
+
+  const { data } = supabase.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export function getProductImageStoragePath(value: string): string | null {
+  const imageValue = value.trim();
+  if (!imageValue || imageValue.startsWith("blob:")) return null;
+
+  if (!/^https?:\/\//i.test(imageValue)) {
+    return imageValue.replace(/^\/+/, "").replace(new RegExp(`^${PRODUCT_IMAGES_BUCKET}/`), "");
+  }
+
+  try {
+    const url = new URL(imageValue);
+    const marker = `/storage/v1/object/public/${PRODUCT_IMAGES_BUCKET}/`;
+    const markerIndex = url.pathname.indexOf(marker);
+    if (markerIndex === -1) return null;
+    return decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteProductImageFile(imageUrl: string): Promise<void> {
+  const path = getProductImageStoragePath(imageUrl);
+  if (!path || !isSupabaseConfigured) return;
+
+  const { error } = await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove([path]);
+  if (error) {
+    console.error("Storage delete error:", error);
+  }
 }
 
 export async function uploadProductImage(file: File): Promise<string> {

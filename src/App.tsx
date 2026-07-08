@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useEffect } from "react";
+import { CircularProgress } from "@mui/material";
 import Home from "./pages/Home";
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -11,6 +12,7 @@ import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminMovements from "./pages/admin/AdminMovements";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminShell from "./components/AdminShell";
+import { BRAND_LOGOS } from "./config/branding";
 import { useAuth } from "./context/AuthContext";
 import { useStore } from "./context/StoreContext";
 
@@ -22,7 +24,7 @@ function ProtectedAdmin() {
     if (session) void refreshStore(true);
   }, [refreshStore, session]);
 
-  if (isLoading) return null;
+  if (isLoading) return <AppLoading />;
   if (!session) return <Navigate to="/login" replace />;
 
   return (
@@ -38,6 +40,15 @@ function ProtectedAdmin() {
         <Route path="configuracion" element={<AdminSettings />} />
       </Routes>
     </AdminShell>
+  );
+}
+
+function AppLoading() {
+  return (
+    <main className="app-loading" aria-label="Cargando sistema">
+      <img src={BRAND_LOGOS.loading} alt="Polirubro Rocio" />
+      <CircularProgress size={32} />
+    </main>
   );
 }
 

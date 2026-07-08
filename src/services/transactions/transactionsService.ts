@@ -8,7 +8,19 @@ export async function listTransactions(): Promise<Transaction[]> {
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData.session) return [];
 
-  const { data, error } = await supabase.from("transactions").select("*").order("date", { ascending: false });
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("*, customers(full_name)")
+    .order("transaction_date", { ascending: false });
+  if (error && error.message.toLowerCase().includes("transaction_date")) {
+    const fallback = await supabase.from("transactions").select("*").order("date", { ascending: false });
+    if (fallback.error) {
+      console.error("Supabase transactions error:", fallback.error);
+      throw fallback.error;
+    }
+    return (fallback.data ?? []).map(mapTransaction);
+  }
+
   if (error) {
     console.error("Supabase transactions error:", error);
     throw error;

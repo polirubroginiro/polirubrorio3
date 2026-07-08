@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Alert, Button, Paper, TextField } from "@mui/material";
 import LockIcon from "@mui/icons-material/Lock";
 import { Navigate, useNavigate } from "react-router-dom";
+import { BRAND_LOGOS, BRAND_NAME } from "../config/branding";
 import { useAuth } from "../context/AuthContext";
 import { isSupabaseConfigured, supabaseConfigError } from "../services/supabase/client";
 import "../styles/AdminLogin.scss";
@@ -41,7 +42,7 @@ export default function AdminLogin() {
   return (
     <main className="admin-login">
       <Paper className="admin-login__card">
-        <img src="/logo-rocio.svg" alt="Polirubro Rocio" />
+        <img src={BRAND_LOGOS.login} alt={BRAND_NAME} />
         <LockIcon className="admin-login__icon" />
         <h1>Entrar al panel</h1>
         <p>Administra productos, textos, ingresos y egresos del polirubro.</p>

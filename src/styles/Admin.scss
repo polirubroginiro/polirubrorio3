@@ -6,81 +6,123 @@
     #fff8fb;
 }
 
-.admin-desktop-sidebar {
-  display: none;
-}
-
 .admin-sidebar {
   min-height: 100%;
-  width: min(86vw, 310px);
-  padding: 18px;
+  width: min(86vw, 280px);
+  padding: 14px;
   background: rgba(255, 255, 255, 0.86);
   border-right: 1px solid var(--color-line);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   backdrop-filter: blur(18px);
 
   &__brand {
+    &-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
     img {
-      width: 170px;
+      width: clamp(82px, 18vw, 112px);
+      height: auto;
+      max-height: 112px;
+      object-fit: contain;
+    }
+
+    .MuiIconButton-root {
+      width: 34px;
+      height: 34px;
+      background: var(--color-primary-soft);
+      color: var(--color-primary-dark);
+      border: 1px solid rgba(217, 60, 120, 0.18);
+      flex: 0 0 auto;
     }
 
     span {
       display: block;
-      margin-top: 10px;
+      margin-top: 6px;
       color: var(--color-muted);
       font-weight: 800;
+      font-size: 0.82rem;
     }
   }
 
   nav {
     display: grid;
-    gap: 10px;
+    gap: 5px;
     flex: 1;
 
     a {
       display: flex;
       align-items: center;
-      gap: 12px;
-      min-height: 48px;
-      padding: 13px 14px;
-      border-radius: 18px;
+      gap: 10px;
+      min-height: 38px;
+      padding: 8px 10px;
+      border-radius: 12px;
       color: var(--color-muted);
-      font-weight: 900;
+      font-size: 0.9rem;
+      font-weight: 850;
       transition: 0.2s ease;
+
+      svg {
+        font-size: 20px;
+        flex: 0 0 auto;
+      }
 
       &:hover,
       &.active {
         background: var(--color-primary-soft);
         color: var(--color-primary-dark);
-        transform: translateX(4px);
       }
     }
   }
+
+  .MuiButton-root {
+    min-height: 38px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+  }
 }
 
-.admin-mobile-topbar {
+.admin-topbar {
   position: sticky;
   top: 0;
   z-index: 40;
-  min-height: 68px;
+  min-height: 58px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 16px;
+  gap: 12px;
+  padding: 8px 14px;
   background: rgba(255, 248, 251, 0.9);
   border-bottom: 1px solid var(--color-line);
   backdrop-filter: blur(18px);
 
   img {
-    width: 142px;
-    filter: drop-shadow(0 10px 20px rgba(217, 60, 120, 0.14));
+    width: clamp(48px, 9vw, 56px);
+    height: auto;
+    max-height: 56px;
+    object-fit: contain;
+    filter: contrast(1.05) drop-shadow(0 8px 14px rgba(47, 36, 48, 0.12));
+  }
+
+  span {
+    margin-left: auto;
+    color: var(--color-primary-dark);
+    font-weight: 900;
+    font-size: 0.9rem;
+  }
+
+  .MuiIconButton-root {
+    background: #ffffff;
+    border: 1px solid var(--color-line);
+    color: var(--color-primary-dark);
   }
 }
 
-.admin-mobile-drawer {
+.admin-drawer {
   background: #fff8fb !important;
 }
 
@@ -91,32 +133,28 @@
 }
 
 @media (min-width: 981px) {
-  .admin-layout {
-    display: grid;
-    grid-template-columns: 310px minmax(0, 1fr);
-  }
-
-  .admin-desktop-sidebar {
-    display: block;
-  }
-
   .admin-sidebar {
-    position: sticky;
-    top: 0;
     height: 100vh;
-    width: auto;
-    padding: 24px;
+    width: 248px;
+    padding: 18px 14px;
 
     &__brand img {
-      width: 210px;
+      width: clamp(94px, 9vw, 118px);
+      max-height: 118px;
     }
   }
 
-  .admin-mobile-topbar {
-    display: none;
+  .admin-topbar {
+    min-height: 62px;
+    padding-inline: 24px;
+
+    img {
+      width: clamp(54px, 5vw, 62px);
+      max-height: 62px;
+    }
   }
 
   .admin-main {
-    padding: 34px;
+    padding: 28px;
   }
 }

@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -36,6 +36,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import StarIcon from "@mui/icons-material/Star";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import { BRAND_LOGOS } from "../../config/branding";
 import type { Product, ProductForm, StockStatus } from "../../types";
 import { useStore } from "../../context/StoreContext";
 import { formatCurrency, stockStatusLabel } from "../../utils/format";
@@ -44,6 +45,7 @@ import {
   uploadProductImage,
   validateProductImage
 } from "../../services/supabase/storageService";
+import CustomPagination, { getPageCount, getPageItems } from "../../components/CustomPagination";
 import "../../styles/AdminPages.scss";
 
 const emptyProduct: ProductForm = {
@@ -52,10 +54,17 @@ const emptyProduct: ProductForm = {
   price: 0,
   stock: 0,
   imageUrl: "",
+  imageUrls: [],
   description: "",
   stockStatus: "in_stock",
   isFeatured: false,
   isVisible: true
+};
+
+type ProductImageDraft = {
+  id: string;
+  url: string;
+  file?: File;
 };
 
 type ProductEditorForm = Omit<ProductForm, "price" | "stock"> & {
@@ -89,10 +98,10 @@ export default function AdminProducts() {
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState("");
+  const [imageDrafts, setImageDrafts] = useState<ProductImageDraft[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [productActionId, setProductActionId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const filteredProducts = useMemo(() => {
     const text = search.toLowerCase().trim();
@@ -101,6 +110,16 @@ export default function AdminProducts() {
       `${product.name} ${product.categoryName} ${product.description}`.toLowerCase().includes(text)
     );
   }, [products, search]);
+  const pageCount = getPageCount(filteredProducts.length);
+  const paginatedProducts = getPageItems(filteredProducts, page);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
 
   const toForm = (product: Product): ProductForm => ({
     name: product.name,
@@ -108,6 +127,7 @@ export default function AdminProducts() {
     price: product.price,
     stock: product.stock,
     imageUrl: product.imageUrl,
+    imageUrls: product.images.length > 0 ? product.images.map((image) => image.imageUrl) : product.imageUrl ? [product.imageUrl] : [],
     description: product.description,
     stockStatus: product.stockStatus,
     isFeatured: product.isFeatured,
@@ -123,8 +143,7 @@ export default function AdminProducts() {
   const openCreate = () => {
     setEditingProduct(null);
     setForm(toEditorForm({ ...emptyProduct, categoryId: categories[0]?.id ?? "" }));
-    setSelectedImage(null);
-    setImagePreview("");
+    setImageDrafts([]);
     clearMessages();
     setOpen(true);
   };
@@ -132,30 +151,51 @@ export default function AdminProducts() {
   const openEdit = (product: Product) => {
     setEditingProduct(product);
     setForm(toEditorForm(toForm(product)));
-    setSelectedImage(null);
-    setImagePreview(product.imageUrl);
+    setImageDrafts(
+      (product.images.length > 0 ? product.images.map((image) => image.imageUrl) : product.imageUrl ? [product.imageUrl] : [])
+        .slice(0, 5)
+        .map((url, index) => ({ id: `${product.id}-${index}`, url }))
+    );
     clearMessages();
     setOpen(true);
   };
 
   const selectImage = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null;
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     setFormError("");
     setSuccess("");
 
-    if (!file) return;
+    if (files.length === 0) return;
 
-    const validationError = validateProductImage(file);
-    if (validationError) {
-      setSelectedImage(null);
-      setImagePreview(form.imageUrl);
-      setFormError(validationError);
+    if (imageDrafts.length + files.length > 5) {
+      setFormError("Podés cargar hasta 5 imágenes por producto.");
       return;
     }
 
-    setSelectedImage(file);
-    setImagePreview(URL.createObjectURL(file));
+    const invalidFile = files.find((file) => validateProductImage(file));
+    if (invalidFile) {
+      setFormError(validateProductImage(invalidFile) ?? "No se pudo subir una imagen.");
+      return;
+    }
+
+    setImageDrafts((current) => [
+      ...current,
+      ...files.map((file) => ({
+        id: crypto.randomUUID(),
+        url: URL.createObjectURL(file),
+        file
+      }))
+    ]);
+  };
+
+  const removeImageDraft = (imageId: string) => {
+    setImageDrafts((current) => {
+      const image = current.find((draft) => draft.id === imageId);
+      if (image?.url.startsWith("blob:")) URL.revokeObjectURL(image.url);
+      return current.filter((draft) => draft.id !== imageId);
+    });
+    setSuccess("Imagen eliminada correctamente.");
   };
 
   const submit = async (event: FormEvent) => {
@@ -173,6 +213,7 @@ export default function AdminProducts() {
       name: form.name.trim(),
       description: form.description.trim(),
       imageUrl: form.imageUrl.trim(),
+      imageUrls: imageDrafts.length > 0 ? imageDrafts.map((image) => image.url) : form.imageUrl.trim() ? [form.imageUrl.trim()] : [],
       price: parsedPrice,
       stock: parsedStock
     };
@@ -197,27 +238,35 @@ export default function AdminProducts() {
       return;
     }
 
+    if (normalizedForm.imageUrl.startsWith("blob:") || imageDrafts.some((image) => image.url.startsWith("blob:") && !image.file)) {
+      setFormError("La imagen seleccionada todavía no fue subida. Volvé a seleccionarla para subirla a Supabase.");
+      return;
+    }
+
     try {
       setIsSaving(true);
       let imageMessage = "";
       let productToSave = normalizedForm;
 
-      if (selectedImage) {
+      if (imageDrafts.some((image) => image.file)) {
         setIsUploadingImage(true);
-        const publicImageUrl = await uploadProductImage(selectedImage);
-        productToSave = { ...normalizedForm, imageUrl: publicImageUrl };
-        setForm((current) => ({ ...current, imageUrl: publicImageUrl }));
-        imageMessage = " Imagen subida correctamente.";
+        const uploadedUrls: string[] = [];
+        for (const image of imageDrafts) {
+          uploadedUrls.push(image.file ? await uploadProductImage(image.file) : image.url);
+        }
+        productToSave = { ...normalizedForm, imageUrl: uploadedUrls[0] ?? "", imageUrls: uploadedUrls };
+        setForm((current) => ({ ...current, imageUrl: uploadedUrls[0] ?? "", imageUrls: uploadedUrls }));
+        setImageDrafts(uploadedUrls.map((url, index) => ({ id: `${Date.now()}-${index}`, url })));
+        imageMessage = " Imágenes subidas correctamente.";
       }
 
       if (editingProduct) await updateProduct(editingProduct.id, productToSave);
       else await addProduct(productToSave);
-      setSelectedImage(null);
       setSuccess(`${editingProduct ? "Producto actualizado correctamente." : "Producto creado correctamente."}${imageMessage}`);
       setOpen(false);
     } catch (currentError) {
       console.error("Product save error:", currentError);
-      setFormError(selectedImage ? getStorageUploadErrorMessage(currentError) : "Ocurrió un error inesperado. Contactate con soporte.");
+      setFormError(imageDrafts.some((image) => image.file) ? getStorageUploadErrorMessage(currentError) : "Ocurrió un error inesperado. Contactate con soporte.");
     } finally {
       setIsUploadingImage(false);
       setIsSaving(false);
@@ -316,9 +365,9 @@ export default function AdminProducts() {
             {filteredProducts.length === 0 ? (
               <Typography className="empty-state">No hay productos cargados.</Typography>
             ) : (
-              filteredProducts.map((product) => (
+              paginatedProducts.map((product) => (
                 <Card key={product.id} className="admin-product-card">
-                  <CardMedia component="img" image={product.imageUrl || "/logo-rocio.svg"} alt={product.name} />
+                  <CardMedia component="img" image={product.imageUrl || BRAND_LOGOS.icon} alt={product.name} loading="lazy" />
                   <CardContent>
                     <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", mb: 1 }}>
                       <Chip size="small" label={product.categoryName} />
@@ -329,6 +378,13 @@ export default function AdminProducts() {
                     </Stack>
                     <Typography variant="h3">{product.name}</Typography>
                     {product.description && <Typography>{product.description}</Typography>}
+                    {product.images.length > 1 && (
+                      <div className="admin-product-gallery">
+                        {product.images.map((image) => (
+                          <img key={image.id} src={image.imageUrl} alt={product.name} />
+                        ))}
+                      </div>
+                    )}
                     <strong>{formatCurrency(product.price)}</strong>
                   </CardContent>
                   <CardActions>{productActions(product)}</CardActions>
@@ -355,14 +411,21 @@ export default function AdminProducts() {
                     <TableCell colSpan={6}>No hay productos cargados.</TableCell>
                   </TableRow>
                 ) : (
-                  filteredProducts.map((product) => (
+                  paginatedProducts.map((product) => (
                     <TableRow key={product.id}>
                       <TableCell>
                         <div className="product-cell">
-                          <img src={product.imageUrl || "/logo-rocio.svg"} alt={product.name} />
+                          <img src={product.imageUrl || BRAND_LOGOS.icon} alt={product.name} loading="lazy" />
                           <div>
                             <strong>{product.name}</strong>
                             {product.description && <span>{product.description}</span>}
+                            {product.images.length > 1 && (
+                              <div className="admin-product-gallery">
+                                {product.images.map((image) => (
+                                  <img key={image.id} src={image.imageUrl} alt={product.name} />
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -404,6 +467,7 @@ export default function AdminProducts() {
             </Table>
           </TableContainer>
         )}
+        <CustomPagination page={page} totalPages={pageCount} onPageChange={setPage} />
       </Paper>
 
       <Dialog open={open} onClose={() => !isSaving && setOpen(false)} fullWidth maxWidth="md">
@@ -478,9 +542,9 @@ export default function AdminProducts() {
             />
             <Stack className="image-upload form-grid__wide">
               <Stack direction="row" className="image-upload__actions">
-                <Button component="label" variant="outlined" disabled={isSaving}>
-                  Seleccionar imagen
-                  <input hidden type="file" accept="image/*" onChange={selectImage} />
+                <Button component="label" variant="outlined" disabled={isSaving || imageDrafts.length >= 5}>
+                  Seleccionar imágenes
+                  <input hidden type="file" accept="image/*" multiple onChange={selectImage} />
                 </Button>
                 {isUploadingImage && (
                   <Stack direction="row" className="image-upload__status">
@@ -490,11 +554,19 @@ export default function AdminProducts() {
                 )}
               </Stack>
               <Typography className="image-upload__hint">
-                JPG, PNG, WEBP o GIF. Maximo 5 MB. En celular podes elegir galeria o camara si el navegador lo permite.
+                Hasta 5 imágenes. JPG, PNG, WEBP o GIF. Máximo 5 MB por imagen. La primera es la portada.
               </Typography>
-              {(imagePreview || form.imageUrl) && (
-                <div className="image-upload__preview">
-                  <img src={imagePreview || form.imageUrl} alt="Preview del producto" />
+              {imageDrafts.length > 0 && (
+                <div className="image-upload__grid">
+                  {imageDrafts.map((image, index) => (
+                    <div key={image.id} className="image-upload__preview">
+                      <img src={image.url} alt={`Imagen ${index + 1} del producto`} />
+                      {index === 0 && <span>Portada</span>}
+                      <Button size="small" color="error" onClick={() => removeImageDraft(image.id)} disabled={isSaving}>
+                        Eliminar
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               )}
             </Stack>

@@ -22,6 +22,7 @@ import type { CartSaleItem, Customer, CustomerForm, PaymentMethod, Product } fro
 import { useStore } from "../../context/StoreContext";
 import { createCustomer, listCustomers, registerSale } from "../../services/sales/salesService";
 import { formatCurrency } from "../../utils/format";
+import CustomPagination, { getPageCount, getPageItems } from "../../components/CustomPagination";
 import "../../styles/AdminPages.scss";
 
 const paymentOptions: Array<{ value: PaymentMethod; label: string }> = [
@@ -54,6 +55,8 @@ export default function AdminSales() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [productPage, setProductPage] = useState(1);
+  const [cartPage, setCartPage] = useState(1);
 
   useEffect(() => {
     void listCustomers().then(setCustomers).catch(() => setError("No se pudieron cargar los clientes."));
@@ -63,13 +66,28 @@ export default function AdminSales() {
     const text = search.trim().toLowerCase();
     return products
       .filter((product) => product.isVisible)
-      .filter((product) => !text || `${product.name} ${product.categoryName}`.toLowerCase().includes(text))
-      .slice(0, 12);
+      .filter((product) => !text || `${product.name} ${product.categoryName}`.toLowerCase().includes(text));
   }, [products, search]);
+  const productPageCount = getPageCount(availableProducts.length);
+  const paginatedProducts = getPageItems(availableProducts, productPage);
+
+  useEffect(() => {
+    setProductPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (productPage > productPageCount) setProductPage(productPageCount);
+  }, [productPage, productPageCount]);
 
   const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
+  const cartPageCount = getPageCount(cart.length);
+  const paginatedCart = getPageItems(cart, cartPage);
   const normalizedPaid = paymentMethod === "account" ? Number(paidAmount || 0) : total;
   const pendingAmount = Math.max(total - normalizedPaid, 0);
+
+  useEffect(() => {
+    if (cartPage > cartPageCount) setCartPage(cartPageCount);
+  }, [cartPage, cartPageCount]);
 
   const addProduct = (product: Product) => {
     setError("");
@@ -211,7 +229,7 @@ export default function AdminSales() {
             className="admin-search"
           />
           <div className="sales-product-grid">
-            {availableProducts.map((product) => (
+            {paginatedProducts.map((product) => (
               <article key={product.id} className="sales-product-card">
                 <div>
                   <strong>{product.name}</strong>
@@ -230,6 +248,7 @@ export default function AdminSales() {
               </article>
             ))}
           </div>
+          <CustomPagination page={productPage} totalPages={productPageCount} onPageChange={setProductPage} />
         </Paper>
 
         <Paper className="admin-panel-card sales-cart">
@@ -238,7 +257,7 @@ export default function AdminSales() {
             <Typography className="empty-state">Todavía no agregaste productos.</Typography>
           ) : (
             <Stack className="sales-cart-list">
-              {cart.map((item) => (
+              {paginatedCart.map((item) => (
                 <article key={item.productId} className="sales-cart-item">
                   <div>
                     <strong>{item.productName}</strong>
@@ -260,6 +279,7 @@ export default function AdminSales() {
               ))}
             </Stack>
           )}
+          <CustomPagination page={cartPage} totalPages={cartPageCount} onPageChange={setCartPage} />
 
           <div className="sales-total">
             <span>Total</span>

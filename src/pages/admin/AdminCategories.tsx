@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, CardActions, CardContent, Paper, TextField, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -6,6 +6,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import type { Category } from "../../types";
 import { useStore } from "../../context/StoreContext";
 import { slugify } from "../../utils/format";
+import CustomPagination, { getPageCount, getPageItems } from "../../components/CustomPagination";
 import "../../styles/AdminPages.scss";
 
 export default function AdminCategories() {
@@ -18,6 +19,7 @@ export default function AdminCategories() {
   const [success, setSuccess] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const productCountByCategory = useMemo(
     () =>
@@ -34,6 +36,16 @@ export default function AdminCategories() {
       .filter((category) => !text || category.name.toLowerCase().includes(text))
       .sort((a, b) => (categorySort === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)));
   }, [categories, categorySearch, categorySort]);
+  const pageCount = getPageCount(filteredCategories.length);
+  const paginatedCategories = getPageItems(filteredCategories, page);
+
+  useEffect(() => {
+    setPage(1);
+  }, [categorySearch, categorySort]);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
 
   const submitCategory = async (event: FormEvent) => {
     event.preventDefault();
@@ -140,7 +152,7 @@ export default function AdminCategories() {
           </Button>
         </div>
         <div className="category-list category-list--managed">
-          {filteredCategories.map((category) => (
+          {paginatedCategories.map((category) => (
             <Card key={category.id} className="category-admin-card">
               <CardContent>
                 <Typography variant="h3">{category.name}</Typography>
@@ -171,6 +183,7 @@ export default function AdminCategories() {
           ))}
           {filteredCategories.length === 0 && <Typography className="empty-state">No hay categorías para mostrar.</Typography>}
         </div>
+        <CustomPagination page={page} totalPages={pageCount} onPageChange={setPage} />
       </Paper>
     </div>
   );

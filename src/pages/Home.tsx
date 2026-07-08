@@ -4,12 +4,9 @@ import {
   Button,
   CircularProgress,
   Container,
-  Pagination,
   Stack,
   TextField,
-  Typography,
-  useMediaQuery,
-  useTheme
+  Typography
 } from "@mui/material";
 import Inventory2Icon from "@mui/icons-material/Inventory2";
 import SearchIcon from "@mui/icons-material/Search";
@@ -18,6 +15,7 @@ import Hero from "../components/Hero";
 import CategoryShowcase from "../components/CategoryShowcase";
 import EmptyState from "../components/EmptyState";
 import ProductCard from "../components/ProductCard";
+import CustomPagination, { PAGE_SIZE } from "../components/CustomPagination";
 import Footer from "../components/Footer";
 import { useStore } from "../context/StoreContext";
 import { PUBLIC_WHATSAPP_MESSAGE, PUBLIC_WHATSAPP_PHONE, whatsappLink } from "../utils/format";
@@ -25,14 +23,11 @@ import "../styles/Home.scss";
 
 export default function Home() {
   const { visibleProducts, categories, settings, isLoading } = useStore();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
-  const isTablet = useMediaQuery(theme.breakpoints.down("md"));
   const [activeCategory, setActiveCategory] = useState("Todos");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const productsPerPage = isMobile ? 4 : isTablet ? 6 : 9;
+  const productsPerPage = PAGE_SIZE;
   const categoryPills = useMemo(() => ["Todos", ...categories.map((category) => category.name)], [categories]);
 
   const filteredProducts = useMemo(() => {
@@ -119,20 +114,10 @@ export default function Home() {
               <>
                 <Box className="catalog-grid">
                   {visiblePageProducts.map((product) => (
-                    <ProductCard key={product.id} product={product} settings={settings} />
+                    <ProductCard key={product.id} product={product} />
                   ))}
                 </Box>
-                {pageCount > 1 && (
-                  <Stack sx={{ alignItems: "center" }}>
-                    <Pagination
-                      count={pageCount}
-                      page={page}
-                      onChange={(_event, value) => setPage(value)}
-                      color="primary"
-                      size={isMobile ? "small" : "medium"}
-                    />
-                  </Stack>
-                )}
+                <CustomPagination page={page} totalPages={pageCount} onPageChange={setPage} />
               </>
             ) : (
               <EmptyState

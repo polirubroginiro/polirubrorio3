@@ -26,10 +26,16 @@ create table if not exists public.transactions (
   id uuid primary key default gen_random_uuid(),
   type text not null check (type in ('income', 'expense')),
   title text not null,
+  concept text,
   description text default '',
+  note text,
   amount numeric(12, 2) not null check (amount > 0),
   date date not null default current_date,
+  transaction_date timestamptz default now(),
   category text not null,
+  payment_method text default 'cash' check (payment_method in ('cash', 'card', 'transfer', 'account')),
+  customer_id uuid,
+  sale_id uuid,
   created_at timestamptz not null default now()
 );
 
@@ -53,6 +59,7 @@ create table if not exists public.customers (
   full_name text not null,
   phone text,
   dni text,
+  deleted_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -90,8 +97,57 @@ create table if not exists public.account_payments (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.product_images (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references public.products(id) on delete cascade,
+  image_url text not null,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_customers_full_name on public.customers (lower(full_name));
+create index if not exists idx_customers_dni on public.customers (dni);
+create index if not exists idx_customers_deleted_at on public.customers (deleted_at);
+create index if not exists idx_sales_customer_id on public.sales (customer_id);
+create index if not exists idx_sales_sale_date on public.sales (sale_date desc);
+create index if not exists idx_sales_status on public.sales (status);
+create index if not exists idx_sale_items_sale_id on public.sale_items (sale_id);
+create index if not exists idx_sale_items_product_id on public.sale_items (product_id);
+create index if not exists idx_account_payments_customer_id on public.account_payments (customer_id);
+create index if not exists idx_account_payments_sale_id on public.account_payments (sale_id);
+create index if not exists idx_account_payments_payment_date on public.account_payments (payment_date desc);
+create index if not exists idx_product_images_product_id on public.product_images (product_id, sort_order);
+
 alter table public.products
   add column if not exists stock integer not null default 0 check (stock >= 0);
+
+alter table public.customers
+  add column if not exists deleted_at timestamptz;
+
+alter table public.transactions
+  add column if not exists concept text,
+  add column if not exists note text,
+  add column if not exists transaction_date timestamptz default now(),
+  add column if not exists payment_method text default 'cash',
+  add column if not exists customer_id uuid,
+  add column if not exists sale_id uuid;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'transactions_customer_id_fkey'
+  ) then
+    alter table public.transactions
+      add constraint transactions_customer_id_fkey foreign key (customer_id) references public.customers(id);
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint where conname = 'transactions_sale_id_fkey'
+  ) then
+    alter table public.transactions
+      add constraint transactions_sale_id_fkey foreign key (sale_id) references public.sales(id);
+  end if;
+end $$;
 
 alter table public.products
   alter column description drop not null,
@@ -214,6 +270,7 @@ alter table public.customers enable row level security;
 alter table public.sales enable row level security;
 alter table public.sale_items enable row level security;
 alter table public.account_payments enable row level security;
+alter table public.product_images enable row level security;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -239,6 +296,8 @@ grant select, insert, update, delete on public.customers to authenticated;
 grant select, insert, update, delete on public.sales to authenticated;
 grant select, insert, update, delete on public.sale_items to authenticated;
 grant select, insert, update, delete on public.account_payments to authenticated;
+grant select on public.product_images to anon, authenticated;
+grant insert, update, delete on public.product_images to authenticated;
 grant select, insert, update, delete on public.profiles to authenticated;
 grant insert, update, delete on public.categories to authenticated;
 grant insert, update, delete on public.products to authenticated;
@@ -260,6 +319,7 @@ from public.customers
 left join public.sales
   on sales.customer_id = customers.id
  and sales.status <> 'cancelado'
+where customers.deleted_at is null
 group by customers.id, customers.full_name, customers.phone, customers.dni, customers.created_at;
 
 grant select on public.customers_with_balance to authenticated;
@@ -277,12 +337,14 @@ set search_path = public
 as $$
 declare
   v_sale_id uuid;
+  v_customer_id uuid := p_customer_id;
   v_total numeric(12, 2) := 0;
   v_paid numeric(12, 2) := coalesce(p_paid_amount, 0);
   v_pending numeric(12, 2) := 0;
   v_status text;
   v_item jsonb;
   v_product_id uuid;
+  v_product_name text;
   v_quantity integer;
   v_unit_price numeric(12, 2);
   v_subtotal numeric(12, 2);
@@ -292,7 +354,7 @@ begin
     raise exception 'Unauthorized';
   end if;
 
-  if jsonb_array_length(p_items) = 0 then
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'La venta no tiene productos.';
   end if;
 
@@ -305,10 +367,9 @@ begin
     v_product_id := (v_item->>'product_id')::uuid;
     v_quantity := (v_item->>'quantity')::integer;
     v_unit_price := (v_item->>'unit_price')::numeric;
-    v_subtotal := (v_item->>'subtotal')::numeric;
 
-    if v_quantity <= 0 then
-      raise exception 'Cantidad invalida.';
+    if v_quantity <= 0 or v_unit_price < 0 then
+      raise exception 'Producto con cantidad o precio invalido.';
     end if;
 
     select id, name, stock
@@ -317,21 +378,30 @@ begin
     where id = v_product_id
     for update;
 
-    if not found or v_product.stock < v_quantity then
+    if not found then
+      raise exception 'Producto no encontrado.';
+    end if;
+
+    if v_product.stock < v_quantity then
       raise exception 'Stock insuficiente.';
     end if;
 
-    v_total := v_total + v_subtotal;
+    v_total := v_total + (v_quantity * v_unit_price);
   end loop;
 
   if p_payment_method <> 'account' then
     v_paid := v_total;
     v_pending := 0;
     v_status := 'pagado';
-    p_customer_id := null;
+    v_customer_id := null;
   else
-    if p_customer_id is null then
+    if v_customer_id is null then
       raise exception 'La cuenta corriente requiere cliente.';
+    end if;
+
+    perform 1 from public.customers where id = v_customer_id;
+    if not found then
+      raise exception 'Cliente no encontrado.';
     end if;
 
     if v_paid < 0 or v_paid > v_total then
@@ -347,7 +417,7 @@ begin
   end if;
 
   insert into public.sales (customer_id, total, paid_amount, pending_amount, payment_method, status)
-  values (p_customer_id, v_total, v_paid, v_pending, p_payment_method, v_status)
+  values (v_customer_id, v_total, v_paid, v_pending, p_payment_method, v_status)
   returning id into v_sale_id;
 
   for v_item in select * from jsonb_array_elements(p_items)
@@ -355,18 +425,24 @@ begin
     v_product_id := (v_item->>'product_id')::uuid;
     v_quantity := (v_item->>'quantity')::integer;
     v_unit_price := (v_item->>'unit_price')::numeric;
-    v_subtotal := (v_item->>'subtotal')::numeric;
+    v_subtotal := v_quantity * v_unit_price;
 
     update public.products
-    set stock = stock - v_quantity,
-        stock_status = case when stock - v_quantity <= 0 then 'out_of_stock' else stock_status end
-    where id = v_product_id;
+    set
+      stock = stock - v_quantity,
+      stock_status = case
+        when stock - v_quantity <= 0 then 'out_of_stock'
+        when stock - v_quantity <= 3 then 'low_stock'
+        else 'in_stock'
+      end
+    where id = v_product_id
+    returning name into v_product_name;
 
     insert into public.sale_items (sale_id, product_id, product_name, quantity, unit_price, subtotal)
     values (
       v_sale_id,
       v_product_id,
-      coalesce(v_item->>'product_name', ''),
+      coalesce(nullif(v_item->>'product_name', ''), v_product_name),
       v_quantity,
       v_unit_price,
       v_subtotal
@@ -394,6 +470,8 @@ declare
   v_remaining numeric(12, 2) := p_amount;
   v_apply numeric(12, 2);
   v_sale record;
+  v_customer_name text;
+  v_pending_total numeric(12, 2);
 begin
   if not public.is_admin() then
     raise exception 'Unauthorized';
@@ -407,15 +485,65 @@ begin
     raise exception 'Metodo de pago invalido.';
   end if;
 
+  select full_name
+  into v_customer_name
+  from public.customers
+  where id = p_customer_id;
+  if not found then
+    raise exception 'Cliente no encontrado.';
+  end if;
+
+  select coalesce(sum(pending_amount), 0)
+  into v_pending_total
+  from public.sales
+  where customer_id = p_customer_id
+    and status in ('pendiente', 'parcial')
+    and pending_amount > 0
+    and (p_sale_id is null or id = p_sale_id);
+
+  if p_amount > v_pending_total then
+    raise exception 'El pago supera la deuda pendiente.';
+  end if;
+
   insert into public.account_payments (customer_id, sale_id, amount, payment_method, note)
   values (p_customer_id, p_sale_id, p_amount, p_payment_method, p_note)
   returning id into v_payment_id;
+
+  insert into public.transactions (
+    type,
+    title,
+    concept,
+    description,
+    note,
+    amount,
+    date,
+    transaction_date,
+    category,
+    payment_method,
+    customer_id,
+    sale_id
+  )
+  values (
+    'income',
+    'Pago cuenta corriente - ' || v_customer_name,
+    'Pago cuenta corriente - ' || v_customer_name,
+    coalesce(p_note, ''),
+    coalesce(p_note, ''),
+    p_amount,
+    current_date,
+    now(),
+    'Cuenta corriente',
+    p_payment_method,
+    p_customer_id,
+    p_sale_id
+  );
 
   for v_sale in
     select id, pending_amount
     from public.sales
     where customer_id = p_customer_id
       and status in ('pendiente', 'parcial')
+      and pending_amount > 0
       and (p_sale_id is null or id = p_sale_id)
     order by sale_date asc
     for update
@@ -438,8 +566,108 @@ begin
 end;
 $$;
 
+create or replace function public.delete_sale_movement(p_sale_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_item record;
+begin
+  if not public.is_admin() then
+    raise exception 'Unauthorized';
+  end if;
+
+  perform 1 from public.sales where id = p_sale_id for update;
+  if not found then
+    raise exception 'Venta no encontrada.';
+  end if;
+
+  for v_item in
+    select product_id, quantity
+    from public.sale_items
+    where sale_id = p_sale_id
+      and product_id is not null
+  loop
+    update public.products
+    set
+      stock = stock + v_item.quantity,
+      stock_status = case
+        when stock + v_item.quantity <= 0 then 'out_of_stock'
+        when stock + v_item.quantity <= 3 then 'low_stock'
+        else 'in_stock'
+      end
+    where id = v_item.product_id;
+  end loop;
+
+  delete from public.account_payments where sale_id = p_sale_id;
+  delete from public.sales where id = p_sale_id;
+end;
+$$;
+
+create or replace function public.delete_account_payment_movement(p_payment_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_payment record;
+  v_remaining numeric(12, 2);
+  v_revert numeric(12, 2);
+  v_sale record;
+begin
+  if not public.is_admin() then
+    raise exception 'Unauthorized';
+  end if;
+
+  select *
+  into v_payment
+  from public.account_payments
+  where id = p_payment_id
+  for update;
+
+  if not found then
+    raise exception 'Pago no encontrado.';
+  end if;
+
+  v_remaining := v_payment.amount;
+  delete from public.account_payments where id = p_payment_id;
+
+  for v_sale in
+    select id, paid_amount
+    from public.sales
+    where customer_id = v_payment.customer_id
+      and payment_method = 'account'
+      and status <> 'cancelado'
+      and paid_amount > 0
+      and (v_payment.sale_id is null or id = v_payment.sale_id)
+    order by sale_date desc
+    for update
+  loop
+    exit when v_remaining <= 0;
+    v_revert := least(v_remaining, v_sale.paid_amount);
+
+    update public.sales
+    set
+      paid_amount = paid_amount - v_revert,
+      pending_amount = pending_amount + v_revert,
+      status = case
+        when paid_amount - v_revert <= 0 then 'pendiente'
+        else 'parcial'
+      end
+    where id = v_sale.id;
+
+    v_remaining := v_remaining - v_revert;
+  end loop;
+end;
+$$;
+
 grant execute on function public.register_sale(uuid, text, numeric, jsonb) to authenticated;
 grant execute on function public.record_account_payment(uuid, uuid, numeric, text, text) to authenticated;
+grant execute on function public.delete_sale_movement(uuid) to authenticated;
+grant execute on function public.delete_account_payment_movement(uuid) to authenticated;
 
 drop policy if exists "Users can read own profile" on public.profiles;
 create policy "Users can read own profile"
@@ -477,6 +705,21 @@ using (true);
 drop policy if exists "Admins can insert products" on public.products;
 drop policy if exists "Admins can update products" on public.products;
 drop policy if exists "Admins can delete products" on public.products;
+drop policy if exists "Public can read product images data" on public.product_images;
+create policy "Public can read product images data"
+on public.product_images
+for select
+to anon, authenticated
+using (true);
+
+drop policy if exists "Admins can manage product images data" on public.product_images;
+create policy "Admins can manage product images data"
+on public.product_images
+for all
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
 drop policy if exists "Public can read settings" on public.business_settings;
 create policy "Public can read settings"
 on public.business_settings

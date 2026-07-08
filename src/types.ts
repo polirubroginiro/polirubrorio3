@@ -16,6 +16,7 @@ export type Product = {
   price: number;
   stock: number;
   imageUrl: string;
+  images: ProductImage[];
   categoryId: string;
   categoryName: string;
   stockStatus: StockStatus;
@@ -23,6 +24,14 @@ export type Product = {
   isVisible: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ProductImage = {
+  id: string;
+  productId: string;
+  imageUrl: string;
+  sortOrder: number;
+  createdAt: string;
 };
 
 export type FinanceType = "income" | "expense";
@@ -33,10 +42,17 @@ export type Transaction = {
   id: string;
   type: FinanceType;
   title: string;
+  concept?: string;
   description: string;
+  note?: string;
   amount: number;
   date: string;
+  transactionDate?: string;
   category: string;
+  paymentMethod?: PaymentMethod;
+  customerId?: string | null;
+  customerName?: string;
+  saleId?: string | null;
   createdAt: string;
 };
 
@@ -63,6 +79,7 @@ export type ProductForm = {
   price: number;
   stock: number;
   imageUrl: string;
+  imageUrls: string[];
   categoryId: string;
   stockStatus: StockStatus;
   isFeatured: boolean;

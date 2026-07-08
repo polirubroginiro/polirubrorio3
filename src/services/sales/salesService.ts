@@ -143,6 +143,15 @@ export async function updateCustomer(id: string, customer: CustomerForm): Promis
   return mapCustomer({ ...data, pending_balance: 0 });
 }
 
+export async function deleteCustomerById(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("customers")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id);
+
+  if (error) throw error;
+}
+
 export async function listSales(): Promise<Sale[]> {
   if (!isSupabaseConfigured) return [];
 
@@ -207,4 +216,20 @@ export async function recordAccountPayment(input: {
 
   if (error) throw error;
   return data as string;
+}
+
+export async function deleteSaleMovement(id: string): Promise<void> {
+  const { error } = await supabase.rpc("delete_sale_movement", {
+    p_sale_id: id
+  });
+
+  if (error) throw error;
+}
+
+export async function deleteAccountPaymentMovement(id: string): Promise<void> {
+  const { error } = await supabase.rpc("delete_account_payment_movement", {
+    p_payment_id: id
+  });
+
+  if (error) throw error;
 }

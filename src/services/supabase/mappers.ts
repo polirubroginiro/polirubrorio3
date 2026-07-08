@@ -1,4 +1,5 @@
-import type { BusinessSettings, Category, Product, StockStatus, Transaction } from "../../types";
+import type { BusinessSettings, Category, Product, ProductImage, StockStatus, Transaction } from "../../types";
+import { normalizeProductImageUrl } from "./storageService";
 
 type CategoryRow = {
   id: string;
@@ -13,7 +14,10 @@ type ProductRow = {
   description: string | null;
   price: number;
   stock?: number | null;
-  image_url: string | null;
+  image_url?: string | null;
+  image?: string | null;
+  photo_url?: string | null;
+  thumbnail?: string | null;
   category_id: string;
   stock_status: StockStatus;
   is_featured: boolean;
@@ -21,17 +25,33 @@ type ProductRow = {
   created_at: string;
   updated_at: string;
   categories?: Pick<CategoryRow, "name"> | null;
+  product_images?: ProductImageRow[];
+};
+
+export type ProductImageRow = {
+  id: string;
+  product_id: string;
+  image_url: string;
+  sort_order: number | null;
+  created_at: string;
 };
 
 type TransactionRow = {
   id: string;
   type: "income" | "expense";
-  title: string;
+  title?: string | null;
+  concept?: string | null;
   description: string | null;
+  note?: string | null;
   amount: number;
-  date: string;
-  category: string;
+  date?: string | null;
+  transaction_date?: string | null;
+  category?: string | null;
+  payment_method?: "cash" | "card" | "transfer" | "account" | null;
+  customer_id?: string | null;
+  sale_id?: string | null;
   created_at: string;
+  customers?: { full_name: string } | null;
 };
 
 type SettingsRow = {
@@ -56,30 +76,63 @@ export const mapCategory = (row: CategoryRow): Category => ({
   createdAt: row.created_at
 });
 
-export const mapProduct = (row: ProductRow): Product => ({
+export const mapProductImage = (row: ProductImageRow): ProductImage => ({
   id: row.id,
-  name: row.name,
-  description: row.description ?? "",
-  price: Number(row.price),
-  stock: Number(row.stock ?? 0),
-  imageUrl: row.image_url ?? "",
-  categoryId: row.category_id,
-  categoryName: row.categories?.name ?? "Sin categoría",
-  stockStatus: row.stock_status,
-  isFeatured: row.is_featured,
-  isVisible: row.is_visible,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at
+  productId: row.product_id,
+  imageUrl: normalizeProductImageUrl(row.image_url),
+  sortOrder: Number(row.sort_order ?? 0),
+  createdAt: row.created_at
+});
+
+export const mapProduct = (row: ProductRow): Product => ({
+  ...(() => {
+    const primaryImageUrl = normalizeProductImageUrl(row.image_url ?? row.image ?? row.photo_url ?? row.thumbnail);
+    const gallery = (row.product_images ?? [])
+      .map(mapProductImage)
+      .filter((image) => image.imageUrl)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    const images = gallery.length > 0 ? gallery : primaryImageUrl ? [{
+      id: `${row.id}-primary-image`,
+      productId: row.id,
+      imageUrl: primaryImageUrl,
+      sortOrder: 0,
+      createdAt: row.created_at
+    }] : [];
+
+    return {
+      id: row.id,
+      name: row.name,
+      description: row.description ?? "",
+      price: Number(row.price),
+      stock: Number(row.stock ?? 0),
+      imageUrl: primaryImageUrl || images[0]?.imageUrl || "",
+      images,
+      categoryId: row.category_id,
+      categoryName: row.categories?.name ?? "Sin categoría",
+      stockStatus: row.stock_status,
+      isFeatured: row.is_featured,
+      isVisible: row.is_visible,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    };
+  })()
 });
 
 export const mapTransaction = (row: TransactionRow): Transaction => ({
   id: row.id,
   type: row.type,
-  title: row.title,
-  description: row.description ?? "",
+  title: row.title ?? row.concept ?? "",
+  concept: row.concept ?? row.title ?? "",
+  description: row.description ?? row.note ?? "",
+  note: row.note ?? row.description ?? "",
   amount: Number(row.amount),
-  date: row.date,
-  category: row.category,
+  date: (row.transaction_date ?? row.date ?? "").slice(0, 10),
+  transactionDate: row.transaction_date ?? row.date ?? row.created_at,
+  category: row.category ?? "General",
+  paymentMethod: row.payment_method ?? "cash",
+  customerId: row.customer_id ?? null,
+  customerName: row.customers?.full_name ?? "",
+  saleId: row.sale_id ?? null,
   createdAt: row.created_at
 });
 
@@ -104,6 +157,7 @@ export const productPayload = (product: {
   price: number;
   stock: number;
   imageUrl: string;
+  imageUrls?: string[];
   categoryId: string;
   stockStatus: StockStatus;
   isFeatured: boolean;
@@ -113,7 +167,7 @@ export const productPayload = (product: {
   description: product.description.trim(),
   price: product.price,
   stock: product.stock,
-  image_url: product.imageUrl.trim(),
+  image_url: normalizeProductImageUrl(product.imageUrl),
   category_id: product.categoryId,
   stock_status: product.stockStatus,
   is_featured: product.isFeatured,
@@ -123,17 +177,29 @@ export const productPayload = (product: {
 export const transactionPayload = (transaction: {
   type: "income" | "expense";
   title: string;
+  concept?: string;
   description: string;
+  note?: string;
   amount: number;
   date: string;
+  transactionDate?: string;
   category: string;
+  paymentMethod?: "cash" | "card" | "transfer" | "account";
+  customerId?: string | null;
+  saleId?: string | null;
 }) => ({
   type: transaction.type,
   title: transaction.title.trim(),
+  concept: (transaction.concept ?? transaction.title).trim(),
   description: transaction.description.trim(),
+  note: (transaction.note ?? transaction.description).trim(),
   amount: transaction.amount,
   date: transaction.date,
-  category: transaction.category.trim()
+  transaction_date: transaction.transactionDate ?? transaction.date,
+  category: transaction.category.trim(),
+  payment_method: transaction.paymentMethod ?? "cash",
+  customer_id: transaction.customerId ?? null,
+  sale_id: transaction.saleId ?? null
 });
 
 export const settingsPayload = (settings: BusinessSettings) => ({
